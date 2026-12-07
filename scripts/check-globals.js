@@ -175,7 +175,7 @@ const BUILTINS = new Set(['Math', 'Number', 'String', 'Boolean', 'Array', 'Objec
     'IntersectionObserver', 'ResizeObserver', 'MutationObserver', 'getComputedStyle', 'matchMedia', 'structuredClone',
     'atob', 'btoa', 'escape', 'unescape', 'crypto', 'performance', 'navigator', 'document', 'window', 'console',
     'indexedDB', 'localStorage', 'sessionStorage', 'CSS', 'Request', 'Response', 'Headers', 'FormData',
-    'Uint8Array', 'Int32Array', 'Float32Array', 'ArrayBuffer', 'DataView', 'Number', 'BigInt64Array',
+    'Uint8Array', 'Uint32Array', 'Int32Array', 'Float32Array', 'ArrayBuffer', 'DataView', 'Number', 'BigInt64Array',
     'createImageBitmap', 'queueMicrotask', 'reportError',
     'if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', 'function', 'new', 'delete', 'void', 'in', 'of', 'do', 'else',
     'async', 'await', 'yield', 'undefined', 'NaN', 'Infinity', 'globalThis', 'arguments', 'this', 'super',

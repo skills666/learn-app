@@ -30,6 +30,10 @@
 <script id="bootTheme">
 (function(){
   try{
+    /* 减动效标记也在首帧前落下：此后 CSS 只认 html.reduce-motion 一个开关，
+       JS 的 prefersReduce() 读同一个标记。原先 CSS 走媒体查询、JS 各分支自己 matchMedia，
+       两套判定会在"系统设置中途改变"时漂移。这段必须早于样式表。 */
+    try{ if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('reduce-motion'); }catch(_){}
     var s = JSON.parse(localStorage.getItem('learnAppThemeCss_v1') || '');
     if(!s || !s.css) return;
     var st = document.createElement('style');
@@ -55,7 +59,7 @@
     --bg:#0e1018; --bg2:#141826; --panel:#171b2b; --panel2:#1d2236;
     --card:#1a1f31;
     --line:#272d44; --line2:#323a5a;
-    --text:#e7eaf3; --muted:#9aa3c0; --faint:#6b7494;
+    --text:#e7eaf3; --muted:#9aa3c0; --faint:#8189a6;
     --accent:#5ad1c9; --accent2:#8b7cf6; --accent3:#f6a85b;
     --accent-rgb:90,209,201; --accent2-rgb:139,124,246;
     --good:#4fd08a; --warn:#f6a85b; --bad:#f06a6a;
@@ -260,6 +264,15 @@
      改成从顶栏底色渐隐到画布，统计条成为"顶栏 → 内容"之间的过渡带；
      且对 img-bg 那种半透明的 --bg2 同样成立（实色渐变会盖掉背景图） */
   .stats-bar{display:flex;align-items:center;justify-content:center;gap:var(--sp-4);padding:4px 16px 8px;background:linear-gradient(180deg,var(--bg2),transparent);flex:none;font-size:var(--fs-xs);color:var(--muted);min-height:28px;font-variant-numeric:tabular-nums}
+  /* 面包屑：只占一行，回到父级是可点的一整段（44px 命中区靠 ::before 撑，不改变视觉高度）。
+     App 端尤其需要：顶栏标签一直亮着父级，但没有这一条就看不出自己已经钻了两层。 */
+  .crumb{flex:none;display:flex;align-items:center;gap:6px;padding:0 var(--gutter) 4px;font-size:var(--fs-xs);color:var(--muted);min-height:24px;overflow:hidden}
+  .crumb[hidden]{display:none}
+  .crumb .cb{position:relative;border:none;background:none;color:var(--muted);font:inherit;cursor:pointer;padding:3px 2px;border-radius:var(--r-xs)}
+  .crumb .cb::before{content:'';position:absolute;inset:-8px -4px}
+  .crumb .cb:hover{color:var(--accent)}
+  .crumb .cb:last-child{color:var(--text);font-weight:600;cursor:default}
+  .crumb .sep{opacity:.5;flex:none}
   /* min-width 是必需的，不是保险：flex:1 展开等于 flex-basis:0%，换行计算时这根条被当成 0 宽的项，
      于是它只能吃所在行的残余空间 —— 手机上统计项一多，残余就剩几像素，条"缩成一条线"看不见了。
      给了 min-width，flex 才会按固定宽度给它排版，当前行放不下就整根换到下一行，窄屏上始终可见 */
@@ -312,30 +325,18 @@
   .sk-card::after,.sk-block::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(var(--text-rgb,255,255,255),.06),transparent);animation:skShimmer 1.4s ease-in-out infinite}
   @keyframes skShimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
   @media (max-width:640px){.sk-row{grid-template-columns:repeat(2,1fr)}}   /* 窄屏两列，贴合真实统计卡布局 */
-  /* 视图切换：方向性滑入 + 逐项轻交错（恢复旧版空间连续感，幅度/时长收克制）：
-     往右切从右滑入、往左切从左滑入（data-nav 由 renderAll 写入）；交错封顶 .18s，整段约 .5s 演完 */
-  .content.in > *{animation:riseIn .34s var(--ease-out) backwards}
-  .content.in > *:nth-child(1){animation-delay:.02s}
-  .content.in > *:nth-child(2){animation-delay:.05s}
-  .content.in > *:nth-child(3){animation-delay:.08s}
-  .content.in > *:nth-child(4){animation-delay:.11s}
-  .content.in > *:nth-child(5){animation-delay:.14s}
-  .content.in > *:nth-child(6){animation-delay:.17s}
-  .content.in > *:nth-child(n+7){animation-delay:.18s}
-  /* 超长列表（搜索结果最多 200 条 .sr-item）只让首批入场：一屏最多看到十来条，
-     第 25 条往后全部同时做 transform+opacity 动画只是白白拖慢低端机，直接显示观感无差别 */
-  .content.in > *:nth-child(n+25){animation:none}
-  @keyframes riseIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  /* 切页入场已改为 WAAPI 驱动（见 renderAll）：不再有 .content.in 这套 CSS，
+     也就不再需要 void offsetWidth 强制同步布局。scaleIn 仍供弹窗/浮层使用。 */
   @keyframes scaleIn{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:scale(1)}}
-  /* 无障碍：系统开启「减少动态效果」时，缩短/禁用 CSS 动画与过渡 */
-  @media (prefers-reduced-motion: reduce){
-    /* 延迟也要清零：交错入场（.content.in > * 的阶梯延迟）只压时长会变成"逐项闪现" */
-    *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;animation-delay:0s !important}
-    /* 无限循环的装饰动画要整个关掉，而不是"压到 .01ms + 只跑一次"：
-       骨架屏的流光（skShimmer）与到期提醒的脉冲（duePulse）在中途静止反而像卡住了 ——
-       与 lvM 等级条（见上方 no-preference 那段）同一处理原则 */
-    .sk-card::after,.sk-block::after,.ov-card.ov-act .n{animation:none !important}
-  }
+  /* 无障碍：唯一开关是 html.reduce-motion（由文首 bootTheme 在首帧前落下，JS 侧也读它）。
+     不再写 @media：CSS 与 JS 用同一个信号，系统偏好中途变化由 JS 的 matchMedia 监听同步这个 class。 */
+  html.reduce-motion *,html.reduce-motion *::before,html.reduce-motion *::after{
+    animation-duration:.01ms !important;animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;animation-delay:0s !important}
+  /* 无限循环的装饰动画要整个关掉，而不是"压到 .01ms + 只跑一次"：
+     骨架屏的流光与到期提醒的脉冲在中途静止反而像卡住了 */
+  html.reduce-motion .sk-card::after,html.reduce-motion .sk-block::after,
+  html.reduce-motion .ov-card.ov-act .n{animation:none !important}
   .doc-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
   /* 页面标题：流体字号 + 平衡断行 + 签名式 accent 短竖条。
      字号用 clamp 在 768~1200px 之间从 20 升到 26 —— 两端比原来的 18/24 各抬 2px（窄屏下页面标题必须压过卡片标题 .ptitle 的 18~22），
@@ -367,6 +368,9 @@
        · 凹陷层（--panel 底）：内容是"夹在卡片里的次级块"—— 汇总 / 设置分区 / 标签行 */
   .q,.pcard,.memory-card,.mock-card,.mock-result,.cfg-card,.an-card,.an-chart-card,.ov-card,.sr-item{
     background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);
+    /* 一条 1px 的内侧上沿高光：不靠渐变/发光，也能让卡面有"被光照到的实体表面"感。
+       浅底主题由 applyTheme 把它压得更淡（见 --card-edge 覆写）。 */
+    box-shadow:inset 0 1px 0 var(--card-edge, rgba(255,255,255,.045));
   }
   .q-summary,.set-section,.grill-mode-card,.tag-item{
     background:var(--panel);border:1px solid var(--line);border-radius:var(--r-card);
@@ -430,6 +434,10 @@
   .empty .big,.flash-empty .big{position:relative;width:64px;height:64px;margin:0 auto 16px;
     display:grid;place-items:center;color:var(--muted)}
   .empty .big svg,.flash-empty .big svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  /* 空状态从"一个孤立图标"改成两层同心刻度环 + 中心图标：同样是纯 CSS，
+     但有了构图与纵深，不再像模板自带占位图。内环用 --line2，外环用 --line。 */
+  .empty .big::before,.flash-empty .big::before{content:'';position:absolute;inset:0;border:1px solid var(--line2);border-radius:50%}
+  .empty .big::after,.flash-empty .big::after{content:'';position:absolute;inset:-10px;border:1px solid var(--line);border-radius:50%}
 
   /* ---------- 文档视图：块形（网格）展示 ---------- */
   .docs-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
@@ -499,6 +507,7 @@
   .an-card .t{font-size:var(--fs-sm);color:var(--muted);margin-top:3px}
   /* 图表卡片：热力图/预测图此前是裸块（无背景无边框、宽度也与卡片不一致），包一层与其他卡片同风格同宽 */
   .an-chart-card{padding:16px;margin-bottom:8px}
+  .an-radar{display:flex;justify-content:center}
   .an-sec{font-weight:600;font-size:var(--fs-base);margin:24px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .an-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
   .an-dot{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
@@ -553,7 +562,7 @@
      （≤400px 的 24px 覆写仍在，那条是另一档，见后面的媒体查询）。
      等宽数字让"从旧值滚到新值"的画面不左右抖；字距归零（旧版写死 2px 是两位数时代的固定值，
      数值到五六位时会散开）；字体跟随系统（--font-sans），不再另设展示面 */
-  .salary-card .salary-num{font-size:clamp(32px,4.63vw - 3.6px,52px);font-weight:600;letter-spacing:0;line-height:1.12;
+  .salary-card .salary-num{font-size:clamp(32px,4.63vw - 3.6px,52px);font-weight:650;letter-spacing:-.025em;line-height:1.12;
     font-variant-numeric:tabular-nums;font-family:var(--font-sans);color:var(--accent3-ink, var(--accent3))}
   .salary-card .salary-sub{font-size:var(--fs-sm);color:var(--muted);margin-top:4px}
   .salary-card .salary-sub b{color:var(--accent3-ink, var(--accent3))}
@@ -712,13 +721,25 @@
   .hidden{display:none!important}
   /* 提示条与回到顶部都锚在视口底部：键盘弹起时同样收 --kb —— 复习/对话里弹出的提示
      （"已导出""已评分"）多数出现在键盘正上方，被盖住等于没提示 */
-  .toast{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom, 0px) + var(--kb));left:50%;transform:translateX(-50%) translateY(20px);
-         max-width:calc(100vw - 32px - 2 * var(--safe-x, 0px));background:var(--panel2);border:1px solid var(--line2);color:var(--text);padding:12px 20px;border-radius:var(--r-lg);
-         font-size:var(--fs-body);box-shadow:var(--e3);opacity:0;pointer-events:none;
-         /* transform 走弹簧做出"弹出来"的手感；opacity 保持平滑 ——
-            二者若共用同一条过冲曲线，透明度会在回冲段出现可见的忽明忽暗 */
-         transition:opacity var(--dur-slow),transform var(--dur) var(--ease-out);z-index:80}
-  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  /* 提示栈本身只管定位与排队，不吃指针事件（否则栈的空白区会挡住底下内容）；
+     每张卡片自己 pointer-events:auto，撤销按钮才可点。键盘弹起时整栈抬 --kb。 */
+  .toast-stack{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom, 0px) + var(--kb));left:50%;transform:translateX(-50%);
+    display:flex;flex-direction:column;align-items:center;gap:8px;z-index:80;pointer-events:none;
+    width:max-content;max-width:calc(100vw - 32px - 2 * var(--safe-x, 0px))}
+  .toast{display:flex;align-items:center;gap:10px;pointer-events:auto;
+    max-width:100%;background:var(--panel2);border:1px solid var(--line2);border-left:3px solid var(--accent);
+    color:var(--text);padding:11px 16px;border-radius:var(--r-lg);font-size:var(--fs-body);line-height:1.5;
+    box-shadow:var(--e3);opacity:0;transform:translateY(16px) scale(.98);
+    transition:opacity var(--dur),transform var(--dur-pop) var(--ease-spring)}
+  .toast.show{opacity:1;transform:none}
+  .toast.t-error{border-left-color:var(--bad)} .toast.t-warn{border-left-color:var(--warn)} .toast.t-success{border-left-color:var(--good)}
+  .toast .t-ic{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;
+    font-size:11px;font-weight:700;color:var(--on-accent);background:var(--accent)}
+  .toast.t-error .t-ic{background:var(--bad)} .toast.t-warn .t-ic{background:var(--warn)} .toast.t-success .t-ic{background:var(--good)}
+  .toast .t-msg{min-width:0;overflow-wrap:anywhere}
+  .toast .t-act{flex:none;border:1px solid var(--line2);background:var(--panel);color:var(--accent);
+    border-radius:var(--r-xs);padding:4px 10px;font-size:var(--fs-sm);cursor:pointer;min-height:28px}
+  .toast .t-act:hover{background:var(--bg2)}
   /* 写入失败横幅：与 toast 的关键区别是「不会自动消失」——保存失败是持续状态，
      toast 3 秒后消失等于没提示（用户不会因此停下手上的复习）。
      它由 Store 的失败回调驱动，出现与否不依赖任何调用方去检查返回值。 */
@@ -923,14 +944,19 @@
      亮度刻意压在 0.3~0.9：够看清是什么，又不至于压住缩略图本身的配色。 */
   .theme-card .tc-swatch .tc-sig{position:absolute;left:0;right:0;top:9px;bottom:0;pointer-events:none}
   .sig-rays{background:linear-gradient(68deg,transparent 34%,rgba(255,255,255,.55) 40%,transparent 46%,transparent 58%,rgba(255,255,255,.42) 64%,transparent 70%)}
-  .sig-link{background:radial-gradient(circle at 22% 72%,rgba(255,255,255,.9) 0 1.4px,transparent 2px),radial-gradient(circle at 52% 34%,rgba(255,255,255,.85) 0 1.4px,transparent 2px),radial-gradient(circle at 82% 66%,rgba(255,255,255,.8) 0 1.2px,transparent 1.8px),linear-gradient(20deg,transparent 49.4%,rgba(255,255,255,.45) 49.8% 50.6%,transparent 51%),linear-gradient(-14deg,transparent 49.4%,rgba(255,255,255,.38) 49.8% 50.6%,transparent 51%)}
-  .sig-stars{background:radial-gradient(circle at 24% 40%,rgba(255,255,255,.9) 0 1.2px,transparent 1.8px),radial-gradient(circle at 62% 66%,rgba(212,168,84,.9) 0 1.2px,transparent 1.8px),radial-gradient(circle at 80% 30%,rgba(255,255,255,.7) 0 1px,transparent 1.5px),radial-gradient(circle at 42% 80%,rgba(212,168,84,.7) 0 1px,transparent 1.5px)}
+  /* 与重做后的画布对齐：粒子是三处疏密不均的簇，松星是斜向银河带 + 长尾星等 + 一道流星 */
+  .sig-link{background:radial-gradient(ellipse 10px 7px at 24% 74%,rgba(111,183,201,.34),transparent 72%),radial-gradient(ellipse 13px 9px at 70% 38%,rgba(139,159,214,.30),transparent 72%),radial-gradient(circle at 22% 72%,rgba(255,255,255,.95) 0 1.4px,transparent 2px),radial-gradient(circle at 31% 78%,rgba(255,255,255,.65) 0 1px,transparent 1.6px),radial-gradient(circle at 68% 36%,rgba(255,255,255,.9) 0 1.4px,transparent 2px),radial-gradient(circle at 75% 45%,rgba(255,255,255,.6) 0 1px,transparent 1.6px),radial-gradient(circle at 84% 72%,rgba(255,255,255,.5) 0 1px,transparent 1.6px)}
+  .sig-stars{background:linear-gradient(148deg,transparent 30%,rgba(212,168,84,.10) 42%,rgba(224,208,255,.14) 55%,transparent 68%),radial-gradient(circle at 22% 72%,rgba(255,255,255,.95) 0 1.4px,transparent 2px),radial-gradient(circle at 38% 58%,rgba(255,255,255,.7) 0 1px,transparent 1.6px),radial-gradient(circle at 56% 46%,rgba(212,168,84,.9) 0 1.3px,transparent 2px),radial-gradient(circle at 72% 36%,rgba(255,255,255,.8) 0 1.2px,transparent 1.8px),radial-gradient(circle at 84% 66%,rgba(212,168,84,.65) 0 1px,transparent 1.6px)}
+  .sig-stars::after{content:'';position:absolute;left:60%;top:16%;width:15px;height:1px;background:linear-gradient(90deg,rgba(230,222,255,.9),transparent);transform:rotate(17deg)}
   .sig-spiral{background:conic-gradient(from 200deg at 44% 54%,rgba(255,255,255,.62) 0 70deg,transparent 70deg);-webkit-mask-image:radial-gradient(circle at 44% 54%,transparent 0 5px,#000 6px 11px,transparent 12px);mask-image:radial-gradient(circle at 44% 54%,transparent 0 5px,#000 6px 11px,transparent 12px)}
   .sig-sheen{background:linear-gradient(58deg,transparent 26%,rgba(255,255,255,.30) 44%,rgba(255,255,255,.62) 52%,rgba(255,255,255,.30) 60%,transparent 78%)}
   .sig-clouds{background:repeating-linear-gradient(180deg,transparent 0 3px,rgba(255,255,255,.62) 3px 5.5px,transparent 5.5px 7.5px)}
   .sig-scan{background:repeating-linear-gradient(180deg,transparent 0 3.5px,rgba(255,255,255,.34) 3.5px 4.2px,transparent 4.2px 7px),linear-gradient(180deg,transparent 46%,rgba(255,255,255,.75) 49% 51%,transparent 54%)}
-  .sig-aurora{background:linear-gradient(180deg,rgba(95,227,176,.5) 0%,rgba(87,183,224,.42) 38%,rgba(169,139,214,.4) 68%,transparent 92%);-webkit-mask-image:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 12px);mask-image:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 12px);opacity:.55}
-  .sig-ripple{background:radial-gradient(circle at 40% 60%,transparent 0 5px,rgba(255,255,255,.5) 5.5px 6.5px,transparent 7px),radial-gradient(circle at 40% 60%,transparent 0 11px,rgba(255,255,255,.32) 11.5px 12.5px,transparent 13px),radial-gradient(circle at 70% 36%,transparent 0 4px,rgba(255,255,255,.4) 4.5px 5.5px,transparent 6px)}
+  /* 极光：底部发出的三道弯曲帘幕（旧版是 4px/12px 等距梳齿）；波纹：倾斜椭圆，不再是正圆 */
+  .sig-aurora{background:radial-gradient(ellipse 7px 20px at 30% 92%,rgba(95,227,176,.42),transparent 72%),radial-gradient(ellipse 9px 24px at 62% 96%,rgba(87,183,224,.38),transparent 72%),radial-gradient(ellipse 6px 18px at 82% 90%,rgba(169,139,214,.32),transparent 72%);opacity:.72}
+  .sig-ripple{background:radial-gradient(circle at 38% 62%,rgba(255,255,255,.12) 0 2px,transparent 3px)}
+  .sig-ripple::before{content:'';position:absolute;left:24%;top:38%;width:20px;height:12px;border:1px solid rgba(255,255,255,.5);border-radius:50%;transform:rotate(-10deg)}
+  .sig-ripple::after{content:'';position:absolute;left:12%;top:24%;width:32px;height:19px;border:1px solid rgba(255,255,255,.26);border-radius:50%;transform:rotate(-10deg)}
   .sig-zirong{background:radial-gradient(circle at 26% 36%,rgba(207,227,107,.9) 0 1.4px,transparent 2px),radial-gradient(circle at 60% 62%,rgba(230,195,132,.85) 0 1.3px,transparent 1.9px),radial-gradient(circle at 78% 30%,rgba(207,227,107,.7) 0 1.1px,transparent 1.6px),radial-gradient(circle at 44% 78%,rgba(143,179,106,.7) 0 1.1px,transparent 1.6px)}
   .sig-gruvbox{background:radial-gradient(circle at 30% 82%,rgba(224,123,63,.9) 0 1.3px,transparent 1.9px),radial-gradient(circle at 55% 66%,rgba(200,85,61,.8) 0 1.2px,transparent 1.8px),radial-gradient(circle at 70% 40%,rgba(216,176,113,.7) 0 1px,transparent 1.5px),radial-gradient(circle at 42% 30%,rgba(224,123,63,.5) 0 .9px,transparent 1.4px)}
   .theme-card .tc-name{font-size:var(--fs-xs);font-weight:600;color:var(--text);line-height:1}
@@ -1057,6 +1083,10 @@
     /* 「设置」收成图标（齿轮认得出，它旁边那颗主题键本来就是纯图标）。
        省下的两个字给搜索框。图标化之后名字只能靠 aria-label / title 提供，见按钮上的标注 */
     #dataBtn .btn-label{display:none}
+    /* 顶栏已经是两行，能再省的是紧跟着它的统计条/面包屑：原来两行图例 + 24px 面包屑
+       在 375px 上又吃掉一屏的十分之一。收紧内边距与行高，字号不动（可读性优先）。 */
+    .stats-bar{gap:8px;padding:2px 8px 4px;min-height:22px}
+    .crumb{padding:0 var(--gutter) 2px;min-height:20px}
   }
   @media(max-width:400px){
     /* 顶栏那三条（藏图标 / 字号降到 --fs-xs / 搜索框 70px）已上移到上面的 ≤480 两层结构：
@@ -1277,11 +1307,7 @@
   /* 屏幕阅读器专用（视觉隐藏，供 aria-live 播报切页） */
   .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
-  /* ---------- 视图切换：方向性滑入（幅度 20px，比旧版 30px 克制） ---------- */
-  .content.in[data-nav="fwd"] > *{animation-name:slideInFwd}
-  .content.in[data-nav="back"] > *{animation-name:slideInBack}
-  @keyframes slideInFwd{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
-  @keyframes slideInBack{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:none}}
+  /* 视图切换的方向感由 renderAll 的 WAAPI 关键帧承担（左右 20px），此处不再留 CSS 副本 */
 
   /* ---------- 换题翻卡：刷题 / 趁热（复用记忆模式已验证的「飞出 + 入场」手感） ----------
      旧卡用 WAAPI 飞出（见 practiceStep / 趁热评分），新卡在模板里挂 .flip-in-* / .card-enter 做入场；
@@ -1486,6 +1512,9 @@
     <button type="button" class="btn ghost" id="themeBtn" title="切换主题" aria-label="切换主题"><svg class="btn-ic" viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.2 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 22 10.6C21.4 5.8 17.1 2 12 2z"/><circle cx="7.5" cy="11.5" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7" r="1.2"/></svg></button>
   </div>
   <div class="stats-bar" id="statsBar"><span>加载中…</span></div>
+  <!-- 层级面包屑：只在下钻页出现。一级标签一直亮着「文档」，但用户不知道自己深到第几层；
+       这条路径同时给出可点的返回入口（App 端与原生返回键互补，不冲突）。 -->
+  <nav class="crumb" id="crumb" aria-label="当前位置" hidden></nav>
   <!-- 写入失败横幅：只在 Store 报出写入受阻时出现，且不自动消失（见 .save-fault 的 CSS 说明） -->
   <div class="save-fault" id="saveFault" role="alert" hidden>
     <span class="sf-msg"></span>
@@ -1547,8 +1576,8 @@
       <div class="set-section">
         <div class="set-head"><svg class="btn-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg>数据备份与恢复 <span class="set-arrow">▾</span></div>
         <div class="rv"><div class="rv-in"><div class="set-body">
-          <div class="set-hint">备份 / 换机请用 <b>JSON</b>（含题库、进度、掌握、通关数，可原样回导）；Markdown 只导出题目正文，适合交给 AI 阅读，回导会丢结构。<br><span id="storageUsage" style="color:var(--accent);font-weight:600">计算中…</span></div>
-          <div class="set-btns"><button type="button" class="btn" id="exportJsonBtn"><svg class="btn-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg> 导出备份（JSON · 可回导）</button> <button type="button" class="btn" id="exportMDBtn"><svg class="btn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/></svg> 导出题库（Markdown · 给 AI 看）</button> <button type="button" class="btn primary" id="importBtn"><svg class="btn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 21h14"/></svg> 导入题目（JSON / Markdown）</button></div>
+          <div class="set-hint">备份 / 换机请用 <b>JSON</b>（含题库、进度、掌握、通关数，可原样回导）；Markdown / Excel（xlsx）只导出题目正文，适合交给 AI 或表格软件阅读，回导会丢结构。<br><span id="storageUsage" style="color:var(--accent);font-weight:600">计算中…</span></div>
+          <div class="set-btns"><button type="button" class="btn" id="exportJsonBtn"><svg class="btn-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg> 导出备份（JSON · 可回导）</button> <button type="button" class="btn" id="exportMDBtn"><svg class="btn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/></svg> 导出题库（Markdown · 给 AI 看）</button> <button type="button" class="btn" id="exportXlsxBtn"><svg class="btn-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg> 导出题库（Excel · xlsx）</button> <button type="button" class="btn primary" id="importBtn"><svg class="btn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 21h14"/></svg> 导入题目（JSON / Markdown）</button></div>
         </div></div></div>
       </div>
       <!-- 2. AI 设置 -->
@@ -1646,7 +1675,9 @@
 </div>
 
 <input type="file" id="fileInput" accept=".json,.md,.markdown,.txt,application/json,text/markdown" class="hidden" multiple>
-<div class="toast" id="toast" aria-live="polite"></div>
+<!-- 提示栈：一条提示不再是"擦掉黑板重写一行"，而是独立卡片入栈。
+     aria-atomic=false 让读屏只播新增的那条，不把整栈重念一遍。 -->
+<div class="toast-stack" id="toast" aria-live="polite" aria-atomic="false"></div>
 <!-- 回到顶部：长页面向下滚动一屏后浮现，点击平滑滚回顶 -->
 <button type="button" class="backtop" id="backTop" aria-label="回到顶部" title="回到顶部"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
 <!-- 屏幕阅读器专用：切换视图时播报当前页（视觉隐藏） -->
@@ -1929,6 +1960,11 @@ const Views = { OVERVIEW:'overview', DOCS:'docs', SEARCH:'search', PRACTICE:'pra
 // ↑ 原 CLOZE:'cloze'（回忆模式）已下线；故意从 Views 中移除，旧存档 lastView='cloze' 会在下方启动检查里回退到总览，不会残留进入不存在的页
 // 视图中文名：供切页时给屏幕阅读器播报（aria-live）
 const VIEW_NAMES = { overview:'总览', docs:'文档', search:'搜索结果', practice:'刷题', mock:'八股练习', memory:'记忆复习', grill:'面试拷打', browse:'题目浏览', analytics:'进度', hot:'趁热打铁' };
+/* 几处"必须和别处对齐"的时长收在一处：改 CSS 入场或搜索手感时只需看这一行。
+   （toast 自己的分级时长收在 TOAST_MS 里，就近维护。） */
+const T_CONFIRM_OUT = 180, T_CONFIRM_NEXT = 120;   // 确认框反向淡出 / 队列间隔
+const T_SEARCH_DEBOUNCE = 250;                     // 搜索输入防抖
+const T_INTRO_HANDOFF = 900;                       // 与 .app-loader 的 .78s/.92s 交接对齐
 
 /* 上次停在哪个页面：用 localStorage 而不是 sessionStorage。
    原生壳里 WebView 进程被系统回收会清掉 sessionStorage（本文件 learnAppIntroSeen 就是为这个改的），
@@ -1964,12 +2000,29 @@ let _trophyShown = false;
 let _reduceMotion = null;
 function prefersReduce(){
   if(_reduceMotion === null){
-    try{ _reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    // 权威来源是文首 bootTheme 落下的 html.reduce-motion；它没跑成时退回实时 matchMedia
+    try{ _reduceMotion = document.documentElement.classList.contains('reduce-motion'); }
     catch(_){ _reduceMotion = false; }
+    if(!_reduceMotion){
+      try{ _reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(_){ _reduceMotion = false; }
+    }
   }
   return _reduceMotion;
 }
-function invalidateReduceMotion(){ _reduceMotion = null; }
+function invalidateReduceMotion(){
+  _reduceMotion = null;
+  try{ document.documentElement.classList.remove('reduce-motion'); }catch(_){}
+}
+// 系统偏好中途变化：同步唯一的 class，CSS/JS 自动一起切换（原实现 JS 侧缓存永不刷新）
+try{
+  const _rmq = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  if(_rmq && typeof _rmq.addEventListener === 'function'){
+    _rmq.addEventListener('change', e => {
+      _reduceMotion = !!e.matches;
+      document.documentElement.classList.toggle('reduce-motion', _reduceMotion);
+    });
+  }
+}catch(_){}
 /* 顶部统计条上一次写入的 HTML：内容没变就不重建 DOM（见 renderStatsBar） */
 let _statsBarHtml = null;
 // selMode / selDur / selSrc 是配置页的"上次选择"，与 mode（本场面试的模式）分开存：
@@ -3454,9 +3507,9 @@ function _showConfirm(msg, resolve){
       resolve(result);
       // 关闭对称动画：加 .closing 触发反向淡出/缩放，动画结束后再摘除 DOM（reduced-motion 下 CSS 已把时长压到 .01ms）
       ov.classList.add('closing');
-      setTimeout(()=>{ try{ ov.remove(); }catch(_){} }, 180);
+      setTimeout(()=>{ try{ ov.remove(); }catch(_){} }, T_CONFIRM_OUT);
       // 依次弹出排队的确认框；队列清空前保持 _confirmOpen，防止窗口期内新框插队导致双框同屏
-      setTimeout(()=>{ if(_confirmQueue.length){ const next = _confirmQueue.shift(); _showConfirm(next.msg, next.resolve); } else { _confirmOpen = false; } }, 120);
+      setTimeout(()=>{ if(_confirmQueue.length){ const next = _confirmQueue.shift(); _showConfirm(next.msg, next.resolve); } else { _confirmOpen = false; } }, T_CONFIRM_NEXT);
     };
     const ov=document.createElement('div');
     ov.className='confirm-ov';
@@ -3550,20 +3603,36 @@ function resyncSystemBarsTone(name){
   }
   syncSystemBarsTone(light);
 }
+// Blob → base64：原生壳的 Filesystem.writeFile 不收二进制 Blob，只能传 base64 字符串；
+// 文本导出继续走 utf8（保住 CSV 的 BOM），xlsx 这类二进制必须走这里，否则会被 blob.text() 破坏。
+function blobToBase64(blob){
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const s = String(r.result || '');
+      const i = s.indexOf(',');
+      resolve(i < 0 ? s : s.slice(i + 1));
+    };
+    r.onerror = () => reject(r.error || new Error('读取导出文件失败'));
+    r.readAsDataURL(blob);
+  });
+}
 // 统一文件下载：
 //   网页端 → blob + a[download]（挂到 DOM 再点，兼容 Safari/Firefox）
 //   原生壳 → Android WebView 不支持 a[download]，Capacitor 核心也没有 DownloadListener，
 //            点下去什么都不会发生（旧版还照样 toast"已导出"，用户以为存下来了）——
 //            改走 Filesystem 写进应用缓存目录 + 系统分享面板，可直接"保存到文件"或发给 AI。
-function downloadBlob(blob, filename){
+function downloadBlob(blob, filename, binary){
   const FS = isNativeApp() ? nativePlugin('Filesystem') : null;
   const SH = isNativeApp() ? nativePlugin('Share') : null;
-  // 原生 writeFile 不收 Blob（Blob 只在 Web 端支持），所以转成 utf8 字符串直写，
-  // 既避免 base64 转换与体积膨胀，也保住 CSV 开头的 BOM
+  // 原生 writeFile 不收 Blob：文本仍按 utf8 直写（避免体积膨胀、保住 CSV 的 BOM），
+  // xlsx 等二进制必须 base64，否则 blob.text() 会把 zip 字节当文本重写成乱码文件。
   if(FS && SH && blob && typeof blob.text === 'function'){
     return (async () => {
       try{
-        const saved = await FS.writeFile({ path: filename, data: await blob.text(), directory: 'CACHE', encoding: 'utf8' });
+        const saved = binary
+          ? await FS.writeFile({ path: filename, data: await blobToBase64(blob), directory: 'CACHE', encoding: 'base64' })
+          : await FS.writeFile({ path: filename, data: await blob.text(), directory: 'CACHE', encoding: 'utf8' });
         // files[] 由 Share 插件经 FileProvider 转成 content:// 再分享，
         // authority 与 AndroidManifest 里那个 ${applicationId}.fileprovider 一致，
         // file_paths.xml 已含 cache-path，缓存目录里的文件可直接被分享
@@ -3590,9 +3659,9 @@ function saveViaBrowser(blob, filename){
    写盘失败或分享被取消时它会返回 false —— 而此前四个导出点都是「不等结果就 toast 已导出」，
    用户看到成功提示、磁盘上却没有文件。成功才提示；失败明确说没保存，并给一条可走的路。
    （Web 端 saveViaBrowser 无法探测失败，恒返回 true —— 那条路径本来就是「点了就有下载」。） */
-async function exportWithToast(blob, filename, okMsg){
+async function exportWithToast(blob, filename, okMsg, binary){
   let ok = false;
-  try{ ok = await downloadBlob(blob, filename); }catch(e){ warnSilent('导出失败：' + filename, e); }
+  try{ ok = await downloadBlob(blob, filename, binary); }catch(e){ warnSilent('导出失败：' + filename, e); }
   if(ok) toast(okMsg);
   else toast('导出失败：' + filename + ' 没有保存成功。可改用浏览器打开后重试。');
   return ok;
@@ -3665,9 +3734,51 @@ function consumeBackPress(){
 function warnSilent(tag, e){
   try{ console.warn('[learn-app] ' + tag + ':', (e && (e.message || e.name)) || e); }catch(_){}
 }
-function toast(msg){
-  const t=$('#toast'); t.textContent=msg; t.classList.add('show');
-  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),3000);
+/* 分级提示栈。原实现是一块单槽黑板（t.textContent=msg），后一条会擦掉前一条：
+   导入完成 + 备份成功连着发生时，用户只看到最后一条；成功/失败也长得一样。
+   现在每条提示是独立卡片，自动按文案分级，最多叠 3 条，重要的可带一个操作按钮（撤销）。
+   自动分级只对调用方没显式给 type 的情况生效 —— 显式 type 优先（未来新增调用点用）。 */
+const TOAST_MAX = 3, TOAST_MS = {success:3200, info:3200, warn:4600, error:5600};
+function toast(msg, opts){
+  const stack = $('#toast'); if(!stack || !msg) return;
+  const o = (opts && typeof opts === 'object') ? opts : {};
+  const s = String(msg);
+  const type = o.type || (/失败|错误|无法|异常|未保存|不可用|被禁用/.test(s) ? 'error'
+             : /建议|注意|请先|稍等|超过|接近|警告|可能/.test(s) ? 'warn' : 'success');
+  const now = Date.now();
+  if(stack.__last && stack.__last.msg === s && now - stack.__last.at < 900) return;
+  stack.__last = {msg:s, at:now};
+
+  const el = document.createElement('div');
+  el.className = 'toast t-' + type;
+  const ico = document.createElement('span');
+  ico.className = 't-ic'; ico.setAttribute('aria-hidden','true');
+  ico.textContent = type === 'error' ? '!' : type === 'warn' ? '!' : '✓';
+  const body = document.createElement('span');
+  body.className = 't-msg'; body.textContent = s;
+  el.appendChild(ico); el.appendChild(body);
+
+  let timer = null, done = false;
+  const dismiss = () => {
+    if(done) return; done = true;
+    clearTimeout(timer); el.classList.remove('show');
+    setTimeout(() => { try{ if(el.parentNode) el.parentNode.removeChild(el); }catch(_){} }, 220);
+  };
+  if(o.action && typeof o.action.label === 'string' && typeof o.action.onClick === 'function'){
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 't-act'; btn.textContent = o.action.label;
+    btn.onclick = () => { dismiss(); try{ o.action.onClick(); }catch(e){ warnSilent('提示操作失败', e); } };
+    el.appendChild(btn);
+  }
+  stack.appendChild(el);
+  while(stack.children.length > TOAST_MAX) stack.removeChild(stack.firstChild);
+  requestAnimationFrame(()=>el.classList.add('show'));
+  const arm = (ms) => { clearTimeout(timer); timer = setTimeout(dismiss, ms); };
+  arm(o.duration || TOAST_MS[type] || TOAST_MS.info);
+  // 桌面端悬停暂停、移开后给一点缓冲再消失；触屏没有 pointerenter，不影响原计时
+  el.addEventListener('pointerenter', ()=>clearTimeout(timer));
+  el.addEventListener('pointerleave', ()=>{ if(!done) arm(1200); });
+  return dismiss;
 }
 /* 写入失败横幅的挂载。放在这里而不是 init() 里：它与 toast 同属「全局反馈通道」，
    且 #saveFault 在 HTML 里静态存在，脚本跑到这行就能挂上 —— 越早挂越不会漏掉启动阶段的写入失败。
@@ -3956,7 +4067,9 @@ function renderOverview(c){
           <button type="button" class="btn sm ${(window._ovChartMode||'line')==='line'?'primary':''}" id="chartBtnLine">折线</button>
         </div>
       </div>
-      <canvas id="chartCanvas" style="width:100%;height:auto;border-radius:var(--r-sm);aspect-ratio:1080/260"></canvas>
+      <canvas id="chartCanvas" role="img" aria-label="近 30 天刷题趋势图" style="width:100%;height:auto;border-radius:var(--r-sm);aspect-ratio:1080/260;touch-action:pan-y"></canvas>
+      <!-- 图表是画布，读屏用户拿不到任何数据：同步一份逐日文本（视觉隐藏），Canvas 的 aria-label 只给摘要 -->
+      <div class="sr-only" id="chartA11y"></div>
       <div class="stat-foot"><span>口径：按每题「最后一次练习时间」归日 → 当天推进过的题量（同题当天只计一次，不是答题次数；与下方进度页的打卡热力图同源）</span></div>
     </div>
   `;
@@ -3994,8 +4107,9 @@ function renderOverview(c){
   $('#chartBtnLine').onclick = ()=>{ window._ovChartMode='line'; $('#chartBtnLine').classList.add('primary');$('#chartBtnBar').classList.remove('primary'); drawChart(30, 'line'); };
 }
 
-function drawChart(days, mode){
+function drawChart(days, mode, hoverIdx){
   const canvas = $('#chartCanvas'); if(!canvas) return;
+  hoverIdx = Number.isInteger(hoverIdx) ? hoverIdx : -1;
   try { var ctx = canvas.getContext('2d'); } catch(_){ return; }
   if(!ctx) return;
   // 逻辑尺寸按容器宽度算，backing store 再乘 DPR：原实现把 1080×260 写死在标签上、
@@ -4025,6 +4139,10 @@ function drawChart(days, mode){
   const accent2 = style.getPropertyValue('--accent2').trim() || '#5ad1c9';
   const lineColor = style.getPropertyValue('--line').trim() || '#272d44';
   const mutedColor = style.getPropertyValue('--muted').trim() || '#9aa3c0';
+  const panelColor = style.getPropertyValue('--panel2').trim() || '#1d2236';
+  // 字号与字体栈走设计令牌：原先 10px sans-serif 写死三处，高 DPI 上比 --fs-xs(11px) 还小
+  const fs = parseFloat(style.getPropertyValue('--fs-xs')) || 11;
+  const ff = style.getPropertyValue('--font-sans').trim() || 'sans-serif';
   // 日期轴用 --muted 而不是 --faint：--faint 是最淡的一档，作 10px 刻度在深底主题上只有约 3.1:1。
   // 热力图月份刻度（985）与搜索框占位符（214）早就因同样原因改成 --muted 了，这里是同一政策漏改的第三处。
   // 那个只从 --faint 取色的局部变量随之删除（全文件只被下面那一行用过）。
@@ -4044,7 +4162,7 @@ function drawChart(days, mode){
   const chartH = H-padT-padB;
 
   // Grid lines
-  ctx.strokeStyle=lineColor; ctx.lineWidth=0.5; ctx.fillStyle=mutedColor; ctx.font='10px sans-serif';
+  ctx.strokeStyle=lineColor; ctx.lineWidth=0.5; ctx.fillStyle=mutedColor; ctx.font=fs+'px '+ff;
   for(let i=0;i<=3;i++){
     const y = padT+chartH*(1-i/3);
     ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(W-padR,y); ctx.stroke();
@@ -4094,7 +4212,7 @@ function drawChart(days, mode){
       const y = padT+chartH-counts[i]/max*chartH;
       ctx.fillStyle=accent;
       ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill();
-      ctx.fillStyle='#fff';
+      ctx.fillStyle=panelColor;   // 原先写死 #fff：浅色主题的白底卡片上白点直接消失
       ctx.beginPath(); ctx.arc(x,y,1.5,0,Math.PI*2); ctx.fill();
     }
   } else {
@@ -4106,7 +4224,7 @@ function drawChart(days, mode){
       grad.addColorStop(0, accent); grad.addColorStop(1, accent2);
       ctx.fillStyle=grad; ctx.fillRect(x,Math.max(padT,y),bw,Math.min(h,chartH));
       if(counts[i]>0){
-        ctx.fillStyle=textColor; ctx.font='bold 10px sans-serif'; ctx.textAlign='center';
+        ctx.fillStyle=textColor; ctx.font='600 '+fs+'px '+ff; ctx.textAlign='center';
         ctx.fillText(counts[i], x+bw/2, y-4);
       }
     }
@@ -4115,7 +4233,7 @@ function drawChart(days, mode){
   // Day labels
   for(let i=0;i<days;i++){
     if(days<=7||i%5===0||i===days-1){
-      ctx.fillStyle=mutedColor; ctx.font='10px sans-serif'; ctx.textAlign='center';
+      ctx.fillStyle=mutedColor; ctx.font=fs+'px '+ff; ctx.textAlign='center';
       // 用日历减法取标签日期（不能用毫秒直减：有夏令时的时区会差一天，且与同函数内的 dayIndexOf 口径不一致）
       const _ld = new Date(today0); _ld.setDate(_ld.getDate() - (days-1-i));
       const date = _ld;
@@ -4123,7 +4241,78 @@ function drawChart(days, mode){
       ctx.fillText(label, padL+i*barW+barW/2, H-padB+16);
     }
   }
+
+  // 读屏替代：画布本身只有一句摘要，逐日数据放在同一张卡里的隐藏文本中
+  if(hoverIdx < 0){
+    try{
+      const a11y = $('#chartA11y');
+      if(a11y){
+        const active = counts.map((n,i)=>{
+          const d = new Date(today0); d.setDate(d.getDate()-(days-1-i));
+          return (d.getMonth()+1)+'月'+d.getDate()+'日 '+n+' 题';
+        });
+        a11y.textContent = '近 '+days+' 天刷题趋势（按每道题最后一次练习时间归日）：' + active.join('，') + '。';
+      }
+      canvas.setAttribute('aria-label', '近 '+days+' 天刷题趋势，最高 '+max+' 题，最新一天 '+counts[days-1]+' 题。详细数据见同卡隐藏文本');
+    }catch(_){}
+  }
+
+  // 悬浮读数：十字准星 + 小气泡。命中区给到整列，手指/鼠标不用精确压在数据点上
+  if(hoverIdx >= 0 && hoverIdx < days){
+    const x = padL + hoverIdx*barW + barW/2;
+    const y = padT + chartH - counts[hoverIdx]/max*chartH;
+    ctx.save();
+    ctx.strokeStyle = mutedColor; ctx.lineWidth = 1; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT+chartH); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(x,y,4.5,0,Math.PI*2); ctx.fill();
+    const d = new Date(today0); d.setDate(d.getDate()-(days-1-hoverIdx));
+    const label = (d.getMonth()+1)+'/'+d.getDate()+' · '+counts[hoverIdx]+' 题';
+    ctx.font = '600 '+fs+'px '+ff; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+    const tw = ctx.measureText(label).width;
+    const bx = Math.max(4, Math.min(x - tw/2 - 9, W - tw - 22));
+    const by = Math.max(padT, y - 36);
+    ctx.fillStyle = panelColor; ctx.strokeStyle = lineColor; ctx.lineWidth = 1;
+    if(typeof ctx.roundRect === 'function'){ ctx.beginPath(); ctx.roundRect(bx,by,tw+18,24,6); ctx.fill(); ctx.stroke(); }
+    else ctx.fillRect(bx,by,tw+18,24);
+    ctx.fillStyle = textColor; ctx.fillText(label, bx+9, by+16);
+    ctx.restore();
+  }
+  canvas.__chart = {days, mode, counts, padL, padR, padT, chartH, barW, W, max, today0, hover:hoverIdx};
 }
+
+// 趋势图悬浮/点击：监听绑在 canvas 上，但 canvas 会被 renderOverview 的 innerHTML 换掉，
+// 所以用 document 上的事件委托 + 命中区换算（只处理 #chartCanvas，开销可忽略）
+let _chartHoverCanvas = null;
+document.addEventListener('pointermove', e => {
+  const canvas = e.target && e.target.closest && e.target.closest('#chartCanvas');
+  if(!canvas){
+    // pointerleave 不冒泡，用"当前指针不在画布上"来撤掉上一次的高亮
+    if(_chartHoverCanvas && _chartHoverCanvas.__chart && _chartHoverCanvas.__chart.hover >= 0){
+      const g = _chartHoverCanvas.__chart; drawChart(g.days, g.mode, -1);
+    }
+    _chartHoverCanvas = null; return;
+  }
+  _chartHoverCanvas = canvas;
+  const g = canvas.__chart; if(!g) return;
+  const r = canvas.getBoundingClientRect();
+  if(!r.width) return;
+  const x = (e.clientX - r.left) * (g.W / r.width);
+  let idx = -1;
+  if(x >= g.padL - g.barW/2 && x <= g.W - g.padR + g.barW/2){
+    idx = Math.round((x - g.padL - g.barW/2) / g.barW);
+    if(idx < 0 || idx >= g.days) idx = -1;
+  }
+  if(idx !== g.hover) drawChart(g.days, g.mode, idx);
+}, {passive:true});
+document.addEventListener('click', e => {
+  const canvas = e.target && e.target.closest && e.target.closest('#chartCanvas');
+  if(!canvas || !canvas.__chart) return;
+  const g = canvas.__chart, hover = g.hover;
+  if(hover < 0) return;
+  const d = new Date(g.today0); d.setDate(d.getDate()-(g.days-1-hover));
+  toast((d.getMonth()+1)+'月'+d.getDate()+'日 · 刷题 '+g.counts[hover]+' 道');
+}, {passive:true});
 
 // 窗口尺寸变化后重绘趋势图：原来只在渲染那一刻画一次，旋转屏幕/拖动窗口后画布被 CSS 拉伸变糊
 let _chartResizeTimer = null;
@@ -4477,12 +4666,15 @@ function syncBrowseAfterDelete(qid){
   return true;
 }
 async function deleteQuestion(docId, qid){
-  if(!await confirmDialog('确定删除这道题目？此操作不可撤销。')) return;
+  if(!await confirmDialog('确定删除这道题目？删除后可在提示条里撤销。')) return;
   const d = docById(docId);
   if(!d){ toast('文档已不存在'); return; }   // 确认框排队等待期间文档可能已被导入/拉取替换
   // qid 来自导入/云端数据，必须转义后再拼选择器（含引号会抛 SyntaxError，异常被 async 吞掉后只表现为"删不掉"）
   const card = document.querySelector('.content .q[data-qid="'+CSS.escape(qid)+'"]');
   flipAway(card, () => {
+    const idx = (d.questions||[]).findIndex(q=>q.id===qid);
+    if(idx < 0) return;
+    const removed = d.questions[idx], oldProgress = PROGRESS[qid];
     d.questions = (d.questions||[]).filter(q=>q.id!==qid);
     delete PROGRESS[qid];
     pruneHot();   // 顺手回收热榜里指向这道已删题的孤儿条目（见 pruneHot：渲染路径不再做这件事）
@@ -4490,7 +4682,15 @@ async function deleteQuestion(docId, qid){
     // 记忆队列快照与撤销栈一并作废：留着旧快照会让这道已删题继续出现在记忆页，
     // 评分时给不存在的 qid 写进度（孤儿数据，见 resetMemoryState 的说明）
     resetMemoryState();
-    toast('已删除题目');
+    toast('已删除题目', { action:{ label:'撤销', onClick: () => {
+      const dd = docById(docId);
+      if(!dd || dd.questions.some(q=>q.id===qid)) return;
+      dd.questions.splice(Math.min(idx, dd.questions.length), 0, removed);
+      if(oldProgress) PROGRESS[qid] = oldProgress;
+      saveDocs(); saveProgress(); resetMemoryState(); renderAll();
+      toast('已撤销删除');
+      if(isNativeApp() && typeof navigator.vibrate === 'function'){ try{ navigator.vibrate(8); }catch(_){} }
+    }}});
     // 局部更新：只摘掉那一行，不再整页重建（理由见 syncBrowseAfterDelete 的说明）
     if(!syncBrowseAfterDelete(qid)) renderAll();
   });
@@ -4975,7 +5175,7 @@ function startMock(){
   for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
   mock.queue = pool.slice(0, Math.min(mock.cfg.count, pool.length));
   mock.scopeName = mock.cfg.scope==='all' ? '全部题目' : ((docById(mock.cfg.scope)||{}).title || '题目');
-  mock.index = 0; mock.answers = {}; mock.revealed=false; mock.done=false;
+  mock.index = 0; mock.answers = {}; mock.revealed=false; mock.done=false; mock._celebrated=false;
   aiGrading = null; aiGradingLoading = false;   // 清掉上一轮的 AI 阅卷结果，避免残留在新的结果页
   renderAll();
 }
@@ -5035,6 +5235,24 @@ function renderMockResult(c){
   $('#mockRedo').onclick = () => { mock.queue=[]; mock.done=false; view=Views.MOCK; renderAll(); };
   $('#mockExit').onclick = () => { view=Views.OVERVIEW; renderAll(); };
   $('#mockAIGrade').onclick = () => gradeInterview();
+  // 收尾微成就：四个数字依次滚上来 + 卡片轻入。一次编排好的高潮比满屏散落的微动效更"贵"。
+  // 只在结果页首次出现时演：AI 阅卷回来会重渲染，那时不该再放一遍。
+  if(!prefersReduce() && !mock._celebrated){
+    mock._celebrated = true;
+    const specs = [good, mid, bad, rated, tot];
+    c.querySelectorAll('.score-summary .si').forEach((el,i)=>{
+      const n = el.querySelector('.n'); if(!n) return;
+      try{
+        el.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],
+          {duration:320, delay:60+i*70, easing:'cubic-bezier(.22,.61,.36,1)', fill:'backwards'});
+        if(i < 3) countUpNum(n, specs[i], 0, 420, v=>String(Math.round(v)));
+        else if(i === 3) countUpNum(n, rated, 0, 420, v=>Math.round(v)+'/'+tot);
+      }catch(_){}
+    });
+    if(isNativeApp() && typeof navigator.vibrate === 'function'){
+      try{ navigator.vibrate([10,40,10,40,18]); }catch(_){}
+    }
+  }
 }
 // 记忆队列缓存，避免每次进入记忆模式全量遍历
 let _memQueueCache = null;
@@ -5563,6 +5781,13 @@ function bindMemoryCard(c){
     // 同一批到货的两个回执：形态随主题的视觉爆发（上面）+ 音色随主题的这一声（下面）。
     // 放在评分成功之后、飞出动画之前：数字键 1-4 走的是 .click()，所以那条路径也会经过这里
     playGradeTone(rate);
+    // 触觉回执只在 App 里给：不同档位用不同节奏，拇指不用看屏幕就知道刚才按了哪一档。
+    // navigator.vibrate 在 Android WebView 可用；网页端不振（避免桌面/浏览器无意义嗡鸣）。
+    if(isNativeApp() && typeof navigator.vibrate === 'function'){
+      try{
+        navigator.vibrate(rate===Rate.AGAIN ? [14,45,14] : rate===Rate.HARD ? 18 : rate===Rate.GOOD ? 12 : [9,28,9]);
+      }catch(_){}
+    }
     if(!memory._history) memory._history = [];
     const stack = w.querySelector('#memStack');
     const finish = () => {
@@ -6123,6 +6348,42 @@ function buildTagMasteryHtml(){
   return `<div class="tag-grid">${items}</div>${list.length > 18 ? `<div class="stat-foot"><span style="color:var(--muted)">仅展示题量前 18 的标签，共 ${list.length} 个</span></div>` : ''}`;
 }
 
+/* DSR 三维画像：三根轴分别是 稳定性 S（越高越牢）、易度 1−D（越高越好记）、
+   可提取性 R（此刻还记得的概率）。把 D 转成"易度"是为了让三根轴方向一致 ——
+   直接画 D 会出现"越大越差"的轴混在里面，读图的人第一眼必然误读。
+   数值全部归一化到 0~1，无数据时不画多边形，只留三圈参考线与轴名。 */
+function buildDsrRadar(s, d, r){
+  /* viewBox 必须容得下两侧轴名：实测 120 宽时「易度 1−D」的 bbox 从 x=-3.5 起、
+     「可提取性 R」到 x=125.9 —— 两边都被画布裁掉了，看起来就是"画像展示不全"。
+     统一放大到 150×108，中心与标签一并内移，三轴顶点仍保持等边三角形。 */
+  const cx=75, cy=54, R=38;
+  const pt = (i, v) => {
+    const a = -Math.PI/2 + i*2*Math.PI/3;
+    return [cx + Math.cos(a)*R*v, cy + Math.sin(a)*R*v];
+  };
+  const ring = v => [0,1,2].map(i=>pt(i,v).map(n=>n.toFixed(1)).join(',')).join(' ');
+  const axes = [0,1,2].map(i=>{ const p=pt(i,1); return `<line x1="${cx}" y1="${cy}" x2="${p[0].toFixed(1)}" y2="${p[1].toFixed(1)}" stroke="var(--line)"/>`; }).join('');
+  const labels = [['稳定性 S',75,11],['易度 1−D',24,98],['可提取性 R',126,98]]
+    .map(([t,x,y])=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="8" fill="var(--muted)">${t}</text>`).join('');
+  let poly = '', dots = '';
+  if(s !== null && d !== null && r !== null){
+    // S 是记忆稳定性（天），不是排期天数：历史数据里几十上百天很常见。
+    // 若拿 FSRS_MAX_INTERVAL(7 天) 当分母，任何已排期题都会把 S 轴顶满，画像就失去区分度。
+    // 改用饱和曲线 s/(s+21)：21 天落在中点，0~60 天都有梯度，且天然收敛在 0~1。
+    const vals = [
+      Math.max(0, Math.min(1, s/(s+21))),
+      Math.max(0, Math.min(1, 1 - Math.min(1, d/10))),
+      Math.max(0, Math.min(1, r))
+    ];
+    poly = `<polygon points="${vals.map((v,i)=>pt(i,Math.max(.06,v)).map(n=>n.toFixed(1)).join(',')).join(' ')}" fill="rgba(var(--accent-rgb),.22)" stroke="var(--accent)" stroke-width="1.5"/>`;
+    dots = vals.map((v,i)=>{ const p=pt(i,Math.max(.06,v)); return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.5" fill="var(--accent)"/>`; }).join('');
+  }
+  return `<svg viewBox="0 0 150 108" role="img" aria-label="FSRS 三维记忆画像：稳定性 ${s===null?'无数据':s.toFixed(1)+'天'}，易度 ${d===null?'无数据':(1-d/10).toFixed(2)}，可提取性 ${r===null?'无数据':Math.round(r*100)+'%'}" style="width:100%;max-width:360px;height:auto">
+    <polygon points="${ring(.33)}" fill="none" stroke="var(--line)"/>
+    <polygon points="${ring(.66)}" fill="none" stroke="var(--line)"/>
+    <polygon points="${ring(1)}" fill="none" stroke="var(--line2)"/>
+    ${axes}${poly}${dots}${labels}</svg>`;
+}
 function renderAnalytics(c){
   const { rows, docStats } = buildAnalyticsData();
   const now = Date.now();
@@ -6133,11 +6394,14 @@ function renderAnalytics(c){
   // （旧实现在分母里塞了全部题，于是"平均间隔"永远比真实排期短）
   const rated = rows.filter(r=>r.s>0);
   const avgInterval = rated.length ? (rated.reduce((s,r)=>s+r.interval,0)/rated.length).toFixed(1) : '—';
-  const avgS = rated.length ? (rated.reduce((s,r)=>s+r.s,0)/rated.length).toFixed(1) : '—';
-  const avgD = rated.length ? (rated.reduce((s,r)=>s+r.d,0)/rated.length).toFixed(1) : '—';
+  const rawS = rated.length ? rated.reduce((s,r)=>s+r.s,0)/rated.length : null;
+  const rawD = rated.length ? rated.reduce((s,r)=>s+r.d,0)/rated.length : null;
+  const avgS = rawS === null ? '—' : rawS.toFixed(1);
+  const avgD = rawD === null ? '—' : rawD.toFixed(1);
   // 平均可提取性：只平均"估得出来"的行（r 为 null 的题不参与，也不能当 0 平均 —— 那会把均值拉开）
   const ratedR = rows.filter(r=>r.r !== null && r.r !== undefined);
-  const avgR = ratedR.length ? Math.round(ratedR.reduce((s,r)=>s+r.r,0)/ratedR.length*100) + '%' : '—';
+  const rawR = ratedR.length ? ratedR.reduce((s,r)=>s+r.r,0)/ratedR.length : null;
+  const avgR = rawR === null ? '—' : Math.round(rawR*100) + '%';
   const maxOverdue = rows.reduce((m,r)=>Math.max(m,r.overdue),0);
   const topOverdue = rows.slice().sort((a,b)=>b.overdue-a.overdue)[0];
   // 等级分布与记忆页共用 computeLvCounts()（统计全部题目，含从未学过的 Lv0）。
@@ -6160,6 +6424,8 @@ function renderAnalytics(c){
       <div class="an-card"><div class="n">${avgR}</div><div class="t" title="此刻还能回忆起来的平均概率（DSR 的 R），与目标保留率不是一回事">平均可提取性</div></div>
       <div class="an-card"><div class="n" id="anOverdue" style="color:${maxOverdue>0?'var(--bad)':'var(--good)'}">${maxOverdue}</div><div class="t">最久逾期(天)</div></div>
     </div>
+    <div class="an-sec">${ic('target')} 记忆画像<span style="font-weight:500;font-size:var(--fs-sm);color:var(--muted)">（S 稳定性 · 1−D 易度 · R 可提取性，三轴同向，越外越好）</span></div>
+    <div class="an-chart-card an-radar">${buildDsrRadar(rawS, rawD, rawR)}</div>
     <div class="an-sec">${ic('calendar')} 今年打卡热力图<span style="font-weight:500;font-size:var(--fs-sm);color:var(--muted)">（点击格子看当天明细；颜色 = 那天练过的题数）</span></div>
     <div class="an-chart-card">${buildHeatmapHtml()}</div>
     <div class="an-sec">${ic('percent')} 真实保留率<span style="font-weight:500;font-size:var(--fs-sm);color:var(--muted)">（按上次间隔分桶的记得率）</span></div>
@@ -7228,6 +7494,54 @@ function syncWakeLock(){
     try{ s.release(); }catch(_){}
   }
 }
+/* ---------- 层级面包屑 + 网页端视图历史 ----------
+   面包屑在 App 与网页都出现：顶栏标签一直亮着父级，但下钻两层后看不出自己在哪。
+   地址栏同步只在网页端做：App 内 WebView 的 https://localhost 不能分享，且原生返回键
+   已有自己的分层回退（consumeBackPress），再接一套 popstate 只会让两条返回路径打架。 */
+function syncBreadcrumb(){
+  const el = $('#crumb'); if(!el) return;
+  let parts = null;
+  if(view===Views.SEARCH) parts = [[Views.OVERVIEW,'总览'],['', VIEW_NAMES.search]];
+  else if(view===Views.BROWSE) parts = [[Views.DOCS,'文档'],['', VIEW_NAMES.browse]];
+  else if(view===Views.PRACTICE) parts = [[Views.DOCS,'文档'],['', VIEW_NAMES.practice]];
+  else if(view===Views.MOCK) parts = [[Views.DOCS,'文档'],['', VIEW_NAMES.mock]];
+  if(!parts){ if(!el.hidden){ el.hidden = true; el.textContent = ''; } return; }
+  el.hidden = false; el.textContent = '';
+  parts.forEach((p, i) => {
+    if(i){ const sep = document.createElement('span'); sep.className='sep'; sep.setAttribute('aria-hidden','true'); sep.textContent='›'; el.appendChild(sep); }
+    const b = document.createElement('button');
+    b.type='button'; b.className='cb'; b.textContent = p[1];
+    if(p[0]) b.onclick = () => { view = p[0]; renderAll(); };
+    else b.setAttribute('aria-current','page');
+    el.appendChild(b);
+  });
+}
+let _urlSynced = false, _suppressHash = false;
+function syncUrlHash(){
+  if(_suppressHash || isNativeApp()) return;
+  try{
+    const h = '#/' + view;
+    if(location.hash === h){ _urlSynced = true; return; }
+    // 首次只 replace，不给浏览器历史凭空塞一条"无 hash → 总览"
+    if(!_urlSynced) history.replaceState({view}, '', h);
+    else history.pushState({view}, '', h);
+    _urlSynced = true;
+  }catch(e){ warnSilent('地址栏同步失败', e); }
+}
+function initViewHistory(){
+  if(isNativeApp()) return;
+  try{
+    const hv = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+    if(hv && Object.values(Views).includes(hv)) view = hv;
+  }catch(_){}
+  window.addEventListener('popstate', e => {
+    const v = e.state && e.state.view;
+    if(!v || !Object.values(Views).includes(v) || v === view) return;
+    _suppressHash = true;
+    view = v; renderAll();
+    _suppressHash = false;
+  });
+}
 function renderAll(){
   const _prevView = _persistedView;   // 记旧视图，用于判断导航方向
   /* 焦点归位的采集必须在这里 —— renderContent() 之前：那一刻「用户正在操作的元素」还在文档里。
@@ -7247,8 +7561,10 @@ function renderAll(){
     safeLocalSet('lastView', view);
     _persistedView = view;
   }
-  // 统计条放在 renderContent 之后：tab 的高亮归属依赖最终视图（可能已被渲染层改写）
+  // 统计条 / 面包屑 / 地址栏都放在 renderContent 之后：视图可能被渲染层改写（题被删后回退总览）
   renderStatsBar();
+  syncBreadcrumb();
+  if(viewChanged) syncUrlHash();
   const c=$('.content');
   if(c){
     // 列表类视图（文档页/题目浏览页）在原地编辑、删除后要保住滚动位置，
@@ -7274,17 +7590,24 @@ function renderAll(){
       c.dataset.nav = (_from<0||_to<0||_from===_to) ? '' : (_to>_from ? 'fwd' : 'back');
       // 屏幕阅读器播报当前页（视觉隐藏 aria-live 区）
       const sa = $('#srAnnounce'); if(sa) sa.textContent = (VIEW_NAMES[view]||'') + ' 页面';
-      // 只有切换视图才播放进入动画；视图内操作（评分/切题）不闪动画，但仍回顶部
-      /* 重启动画要“先摘掉 .in 再强制 reflow 再加回”，但首次渲染没有旧动画要清场：
-         上一行 renderContent 刚把整块 innerHTML 换掉，这一次 offsetWidth 会让浏览器立刻把
-         全部新内容同步量一遍（手机上是几十毫秒，正好砸在星野播放中）。
-         没有 .in 时直接挂回也会从头播，省掉的只是一次多余的同步布局。 */
-      if(c.classList.contains('in')){ c.classList.remove('in'); void c.offsetWidth; }
-      c.classList.add('in');
-      // 最长一路动画是 .34s 延迟 + .55s 时长 ≈ .89s，留足余量再摘 class；
-      // 先 clear 上一轮：否则快速连点标签时，旧定时器会在新动画播到一半时移除 class 导致入场动画中断
-      clearTimeout(_inAnimTimer);
-      _inAnimTimer = setTimeout(()=>{ _inAnimTimer = null; c.classList.remove('in'); }, 1000);
+      /* 切页入场：WAAPI 直接驱动，不再靠 .in + void offsetWidth。
+         旧做法每次切页都逼浏览器把刚重建的整块 DOM 同步量一遍（注释自述手机几十毫秒），
+         正好砸在启动星野上；快速连点还要靠定时器给旧动画收尾。
+         WAAPI 天然覆盖重播，浏览器自己安排排版时机，减速偏好下整段跳过。 */
+      const dir = c.dataset.nav === 'fwd' ? 20 : c.dataset.nav === 'back' ? -20 : 0;
+      c.classList.remove('in');
+      clearTimeout(_inAnimTimer); _inAnimTimer = null;
+      if(!prefersReduce() && typeof c.animate === 'function'){
+        const kids = Array.from(c.children).slice(0,25);   // 与旧规则一致：第 25 条往后不做逐项动画
+        kids.forEach((el,i)=>{
+          try{
+            el.animate([
+              {opacity:0, transform: dir ? 'translateX('+dir+'px)' : 'translateY(8px)'},
+              {opacity:1, transform:'none'}
+            ], {duration:340, delay:Math.min(i*30,180), easing:'cubic-bezier(.22,.61,.36,1)', fill:'backwards'});
+          }catch(_){}
+        });
+      }
     }
   }
   // 屏幕常亮的开关只取决于"当前在哪个页面、进行到哪一步"：在唯一的重渲染出口收口，
@@ -7324,7 +7647,7 @@ searchInput.oninput = () => {
     }
     else if(view===Views.SEARCH){ view=Views.OVERVIEW; }
     renderAll();
-  }, 250);
+  }, T_SEARCH_DEBOUNCE);
 };
 
 /* =========================================================
@@ -7815,6 +8138,8 @@ function applyTheme(name, opts){
   // 明暗分量的投影：浅底用轻投影（重投影在纸白上像浮尘、发飘），深底用重投影增强层次
   cssVars += ';--shadow:' + (isLight ? '0 6px 20px rgba(0,0,0,.10)' : '0 8px 30px rgba(0,0,0,.45)');
   cssVars += ';--card-hover-shadow:' + (isLight ? '0 4px 14px rgba(0,0,0,.10)' : '0 4px 16px rgba(0,0,0,.28)');
+  // 卡面上沿高光：纸白主题上白色高光等于没画，换成一道极淡的暗边才看得出表面转折
+  cssVars += ';--card-edge:' + (isLight ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.045)');
   // 浮层阴影（弹窗/气泡，最高一级）：浅底换成轻投影 + 一道极淡描边，深底用重投影 + 顶部高光
   cssVars += ';--e3:' + (isLight ? '0 16px 40px rgba(0,0,0,.16),0 0 0 1px rgba(0,0,0,.05)' : '0 18px 50px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.05)');
   // 轻抬升（小卡/模式卡/主题卡悬停）：写死的黑投影在浅底主题上发脏，按深浅各给一套
@@ -8399,6 +8724,149 @@ $('#exportMDBtn').onclick = () => {
   hideModal($('#dataModal'));
   exportWithToast(blob, `题库导出-${dateStr()}.md`, '已导出 Markdown 题库（可粘贴给 AI）');
 };
+/* ---------- 轻量 XLSX 生成（零依赖，单文件离线可用） ----------
+   xlsx 本质是 zip 包着几份 XML。这里只写「存储型」zip（不压缩）和 inlineStr 单元格：
+   - 不引第三方库，保留 index.html 双击即用的形态；
+   - inlineStr 让 Excel 把答案里的 = / + 当普通文本，不会变成公式；
+   - 中文走 UTF-8，< > & 等按 XML 转义，答案里的换行/空格由 xml:space 保留。 */
+function xlsxXmlEscape(v){
+  return String(v == null ? '' : v)
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+function xlsxColName(n){
+  let s = '';
+  for(let x = n + 1; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(65 + ((x - 1) % 26)) + s;
+  return s;
+}
+function crc32(bytes){
+  let table = crc32._t;
+  if(!table){
+    table = crc32._t = new Uint32Array(256);
+    for(let i = 0; i < 256; i++){
+      let c = i;
+      for(let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      table[i] = c >>> 0;
+    }
+  }
+  let crc = 0xFFFFFFFF;
+  for(let i = 0; i < bytes.length; i++) crc = table[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function zipStore(files){
+  const enc = new TextEncoder();
+  const chunks = [], central = [];
+  let offset = 0;
+  files.forEach(([name, content]) => {
+    const nameBytes = enc.encode(name);
+    const data = typeof content === 'string' ? enc.encode(content) : content;
+    const crc = crc32(data);
+    const local = new Uint8Array(30 + nameBytes.length);
+    const dv = new DataView(local.buffer);
+    dv.setUint32(0, 0x04034b50, true);
+    dv.setUint16(4, 20, true);
+    dv.setUint16(6, 0x0800, true);          // UTF-8 文件名
+    dv.setUint16(8, 0, true);               // stored
+    dv.setUint16(10, 0, true);
+    dv.setUint16(12, 0x0021, true);         // 1980-01-01
+    dv.setUint32(14, crc, true);
+    dv.setUint32(18, data.length, true);
+    dv.setUint32(22, data.length, true);
+    dv.setUint16(26, nameBytes.length, true);
+    dv.setUint16(28, 0, true);
+    local.set(nameBytes, 30);
+    chunks.push(local, data);
+    const cd = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0x0021, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, offset, true);
+    cd.set(nameBytes, 46);
+    central.push(cd);
+    offset += local.length + data.length;
+  });
+  const centralSize = central.reduce((n, part) => n + part.length, 0);
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  const parts = chunks.concat(central, [end]);
+  const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+  let pos = 0;
+  parts.forEach(part => { out.set(part, pos); pos += part.length; });
+  return out;
+}
+function buildXlsxBytes(rows, sheetName){
+  const enc = new TextEncoder();
+  const safeRows = (Array.isArray(rows) ? rows : []).slice(0, 1048576);
+  const name = xlsxXmlEscape(String(sheetName || '题库').replace(/[\\/?*\[\]:]/g, '_').slice(0, 31) || '题库');
+  const sheetRows = safeRows.map((row, ri) => {
+    const cells = (Array.isArray(row) ? row : [row]).slice(0, 16384).map((v, ci) => {
+      const ref = xlsxColName(ci) + (ri + 1);
+      if(typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"><v>' + v + '</v></c>';
+      return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + xlsxXmlEscape(v) + '</t></is></c>';
+    }).join('');
+    return '<row r="' + (ri + 1) + '">' + cells + '</row>';
+  }).join('');
+  const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const firstRowLen = (safeRows[0] || []).length || 1;
+  const types = xml + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    + '<Default Extension="xml" ContentType="application/xml"/>'
+    + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    + '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+    + '</Types>';
+  const rels = xml + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+    + '</Relationships>';
+  const workbook = xml + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    + '<sheets><sheet name="' + name + '" sheetId="1" r:id="rId1"/></sheets></workbook>';
+  const wbRels = xml + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+    + '</Relationships>';
+  const sheet = xml + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    + '<dimension ref="A1:' + xlsxColName(firstRowLen - 1) + Math.max(1, safeRows.length) + '"/>'
+    + '<sheetData>' + sheetRows + '</sheetData></worksheet>';
+  return zipStore([
+    ['[Content_Types].xml', enc.encode(types)],
+    ['_rels/.rels', enc.encode(rels)],
+    ['xl/workbook.xml', enc.encode(workbook)],
+    ['xl/_rels/workbook.xml.rels', enc.encode(wbRels)],
+    ['xl/worksheets/sheet1.xml', enc.encode(sheet)]
+  ]);
+}
+function buildXlsxBlob(rows, sheetName){
+  return new Blob([buildXlsxBytes(rows, sheetName)], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function buildQuestionBankRows(){
+  const rows = [['id', '问题', '答案']];
+  let id = 0;
+  DOCS.forEach(d => {
+    (d.questions || []).forEach(q => {
+      rows.push([++id, q.title || '', q.answer || '']);
+    });
+  });
+  return rows;
+}
+function exportQuestionBankXlsx(){
+  const blob = buildXlsxBlob(buildQuestionBankRows(), '题库');
+  hideModal($('#dataModal'));
+  exportWithToast(blob, `题库导出-${dateStr()}.xlsx`, '已导出 Excel 题库（xlsx）', true);
+}
+$('#exportXlsxBtn').onclick = exportQuestionBankXlsx;
 /* 组装完整备份载荷（可回导）：由 PERSIST_REGISTRY 生成 —— 凡注册为 backup:true 的项都会自动写入，
    所以新增持久化项时不必记得改这里（revlog 当年就是因为要手写清单而被漏掉的）。
    version 用于回导时判断格式年代；exportedAt / app 只为人读。 */
@@ -8986,7 +9454,16 @@ async function cloudPull(){
     const timeLabel = data.updatedAt ? new Date(data.updatedAt).toLocaleString() : '未知';
     const gistTimeLabel = gist.updated_at ? new Date(gist.updated_at).toLocaleString() : '未知';   // 缺字段时不再渲染成 Invalid Date
     const stampBeforeConfirm = _dirtyStamp;
-    if(!await confirmDialog(`云端数据更新时间：${timeLabel}\n\n（Gist 服务器时间：${gistTimeLabel}）\n\n拉取将覆盖本地数据，确定？`))return;
+    // 给出可读的差异预览：原来的确认只报时间，用户看不到"要覆盖掉什么"。
+    // 数量比逐条 diff 便宜得多，也足够让人判断是不是拉错了设备/旧的备份。
+    const _cDocs = Array.isArray(data.documents) ? data.documents.length : 0;
+    const _cQs = Array.isArray(data.documents)
+      ? data.documents.reduce((n,d)=>n+((d && Array.isArray(d.questions)) ? d.questions.length : 0), 0) : 0;
+    const _pullMsg = `云端：${_cDocs} 篇 / ${_cQs} 题（更新于 ${timeLabel}）\n` +
+                     `本地：${DOCS.length} 篇 / ${totalQuestions()} 题\n` +
+                     `（Gist 服务器时间：${gistTimeLabel}）\n\n` +
+                     `拉取会整份替换本地题库、学习进度与战报，尚未推送的本地改动会丢失。确定继续？`;
+    if(!await confirmDialog(_pullMsg))return;
     // 确认等待期间本地若有新变更（定时器可能已把更新的数据推上云），放弃用旧快照覆盖，防止回滚丢数据
     if(_dirtyStamp !== stampBeforeConfirm){ $('#cloudStatus').textContent='本地数据已变化，已取消拉取'; toast('本地数据有变化，请先推送再拉取'); return; }
     // 形状校验：畸形云端数据不能污染内存
@@ -9192,24 +9669,8 @@ document.addEventListener('keydown', e => {
     if(tp && tp.classList.contains('show')){ e.preventDefault(); hideModal(tp); return; }
     return;
   }
-  // Tab 焦点捕获：有对话框打开时，把 Tab 循环限制在最上层弹窗内部（aria-modal 的实际落实）
-  // 确认框（.confirm-ov）层级最高，且不在下面那份 modal 名单里：漏掉它 Tab 会跑到它背后的设置弹窗上
-  if(e.key==='Tab'){
-    const confirmOv = document.querySelector('.confirm-ov:not(.closing)');
-    // 主题弹窗也算浮层：它和 modal 不会同时打开（主题按钮被遮罩挡住），所以排在最后无歧义
-    const dlg = confirmOv || [$('#addModal'),$('#editModal'),$('#dataModal'),$('#warReportModal'),$('#themePopup')].filter(el=>el&&el.classList.contains('show')).pop();
-    if(dlg){
-      const items = Array.from(dlg.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(el=>el.offsetParent!==null);
-      if(items.length){
-        const first=items[0], last=items[items.length-1], cur=document.activeElement;
-        // 焦点不在浮层内（刚打开、或落在遮罩背后）时一律拉回：否则 Tab 会先在背景元素间游走
-        if(!dlg.contains(cur)){ e.preventDefault(); (e.shiftKey ? last : first).focus(); }
-        else if(e.shiftKey && cur===first){ e.preventDefault(); last.focus(); }
-        else if(!e.shiftKey && cur===last){ e.preventDefault(); first.focus(); }
-      }
-    }
-    return;
-  }
+  // Tab 焦点陷阱统一由 _topLayer() 那套处理（见焦点陷阱段落）：这里不再重复注册一份。
+  // 两份并存时筛选条件不同（checkVisibility vs offsetParent），改一处就会漂移 —— 只留一套。
   // 桌面端搜索聚焦：Ctrl/⌘+K 与编辑器/浏览器一致，随处可用（光标已在输入框里时也能用）；
   // 单独的 / 只在"不在输入态、且没有被浮层挡住"时生效 —— 否则会吃掉正文里正常打斜杠的输入。
   // 聚焦后全选：直接键入即替换旧词，这是搜索框被快捷键唤起时的默认预期。
@@ -9535,7 +9996,7 @@ function introExit(){
     if(node) node.remove();
     document.body.classList.remove('intro-on', 'intro-reveal');   // 撤掉过渡态类，别长期占着合成层
     I.canvas = null; I.ctx = null; I.stars = [];
-  }, 900);   // 与 CSS 的 .78s/.92s 交接对齐（多留余量）
+  }, T_INTRO_HANDOFF);   // 与 CSS 的 .78s/.92s 交接对齐（多留余量）
 }
 // 收起启动遮罩：成功/失败两条路径共用，避免初始化异常时页面一直转圈。
 // 这里只标记"就绪"，真正的淡出交给 introExit —— 否则动画会被 init 的速度切成"闪一下就没"
@@ -9762,6 +10223,7 @@ function syncKeyboardInset(){
   await loadApiConfig();   // 等 AI 配置就绪：否则刚进页面就点 AI 按钮会误报"请先配置 AI API"
   // 上次没结束时留下的面试草稿：摆回来接着聊（只恢复对话，不重发任何消息）
   if(restoreGrillDraft()) toast('已恢复上次未结束的 AI 面试，可切到「面试」页继续');
+  initViewHistory();   // 网页端：hash 优先于 lastView，并接上浏览器后退；App 端直接跳过（原生返回键另有分层逻辑）
   renderAll();
   hideAppLoader();   // 数据就绪：星空镜头要么已经演满、要么补到演满，然后交棒（见 INTRO.t0）
   // 降级残留数据恢复：上次降级期间写进临时存储的数据，这次以正常路径启动时提示合并
@@ -10029,29 +10491,62 @@ void main(){
    参考：aurora ribbons（极光帘幕）—— 竖向光帘（一条细密竖纹）+ 幕布下缘最亮、向上渐隐，
    沿高度做绿→水青→紫红的色散；用域扭曲 fbm 让幕布左右弯折、缓慢飘动。
    刻意不追“真实气体物理”（上一版这么失败的），只取“看得出的极光现象”。 */
+/* 极光（重做）：旧版是「全屏正弦竖纹 + 写死的三段绿→青→紫纵向渐变 + fbm 扰动」，
+   是最标准的极光壁纸模板，没有帘幕曲率、没有汇聚、没有画面锚点。
+   现在三条帘幕各有中心/弯曲半径/漂移速度，向上收束、下部展开；颜色同时受高度与局部密度调制；
+   加稀疏星点与地平线冷光作锚点，并让此前上传却无人读取的 uLight 真正参与受光。 */
 const AURORA_FS = `
 void main(){
   vec2 uv = screenUV();
   float asp = uRes.x / max(uRes.y, 1.0);
-  float t = uTime * 0.05;
+  float t = uTime * 0.045;
   vec3 col = sceneBg(uv);
   vec2 p = vec2(uv.x * asp, uv.y);
-  // 域扭曲：warp 让竖纹左右弯折，fold 让下缘起伏
-  float warp = fbm4(vec2(p.x * 1.4 + t, p.y * 0.7 - t * 0.3));
-  float fold = fbm4(vec2(p.x * 2.2 - t * 0.5, p.y * 1.1 + warp * 1.4));
-  // 竖向光帘：横坐标受 warp 扰动后拉成细密竖纹（pow 锐化）
-  float rays = pow(0.5 + 0.5 * sin((p.x * 6.0 + warp * 5.0 + fold * 2.0) * 1.3), 3.0);
-  // 幕布轮廓：下缘在 uv.y≈0.30~0.48 起伏；下缘以上才有幕、顶部收进夜空、贴下缘最亮
-  float lowEdge  = 0.34 + 0.14 * fold;
-  float aboveEdge = smoothstep(lowEdge - 0.05, lowEdge + 0.06, uv.y);
-  float fadeTop   = 1.0 - smoothstep(0.5, 0.95, uv.y);
-  float bottomGlow = 1.0 - smoothstep(lowEdge, lowEdge + 0.28, uv.y);
-  float curtain = clamp(aboveEdge * fadeTop * (0.35 + 0.65 * rays) * (0.45 + 0.55 * bottomGlow), 0.0, 1.0);
-  // 高度色散：下缘偏绿(uAcc[0]) → 中部水青(uAcc[1]) → 顶部偏紫红(uAcc[2])
-  float up = clamp((uv.y - lowEdge) / 0.5, 0.0, 1.0);
-  vec3 aur = mix(uAcc[0], mix(uAcc[1], uAcc[2], smoothstep(0.35, 0.9, up)), smoothstep(0.0, 0.5, up));
-  col += aur * curtain * 0.9;
-  col += mix(aur, vec3(1.0), 0.25) * pow(curtain, 3.0) * 0.4;   // 最亮处一道接近白的芯（砍弱，防过曝发死白）
+
+  // 稀疏星点：hash 取格，多数格子空；下半屏可见，给帘幕一个夜空锚点
+  vec2 sg = floor(p * 34.0);
+  float sh = hash21(sg);
+  float star = step(0.982, sh) * pow(fract(sh * 91.7), 3.0);
+  vec2 sf = fract(p * 34.0) - 0.5;
+  star *= exp(-dot(sf, sf) * 42.0);
+  col += vec3(0.72, 0.82, 1.0) * star * (1.0 - smoothstep(0.35, 0.62, uv.y)) * 0.55;
+
+  // 三条帘幕：各自的中心、弯曲与漂移；底部外扩，高处向中心汇聚
+  float curtain = 0.0, dens = 0.0, hmix = 0.0;
+  for(int i = 0; i < 3; i++){
+    float fi = float(i);
+    float seed = hash11(fi * 13.7 + 2.3);
+    float center = (0.18 + fi * 0.32 + seed * 0.10) * asp;
+    float rise = uv.y;
+    float bend = (0.16 + seed * 0.14) * (1.0 - rise) * (1.0 - rise);
+    float drift = sin(t * (0.7 + fi * 0.23) + seed * 6.283) * 0.045;
+    float cx = center + bend + drift;
+    float local = p.x - cx;
+    float warp = fbm4(vec2(p.x * 2.1 + t * 0.8 + fi, p.y * 1.5 - t * 0.4)) - 0.5;
+    float bands = pow(0.5 + 0.5 * sin((local * 21.0 + warp * 6.0) * (1.0 - rise * 0.35)), 3.5);
+    float width = 0.10 + 0.20 * rise + 0.05 * warp;
+    float shape = exp(-pow(abs(local) / max(width, 1e-3), 1.6));
+    float lowEdge = 0.20 + 0.08 * seed + 0.05 * fbm4(vec2(p.x * 1.7 + fi, t * 0.5));
+    float above = smoothstep(lowEdge - 0.04, lowEdge + 0.07, rise);
+    float fadeTop = 1.0 - smoothstep(0.58, 0.96, rise);
+    float w = shape * above * fadeTop * (0.28 + 0.72 * bands);
+    curtain += w * (0.55 + 0.45 * (1.0 - fi * 0.18));
+    dens += w;
+    hmix += w * rise;
+  }
+  curtain = clamp(curtain, 0.0, 1.0);
+  dens = max(dens, 1e-4);
+  float up = clamp(hmix / dens, 0.0, 1.0);
+  // 颜色由高度 + 局部噪声共同决定，不再按高度硬切三段
+  vec3 aur = mix(uAcc[0], uAcc[1], smoothstep(0.05, 0.62, up));
+  aur = mix(aur, uAcc[2], smoothstep(0.52, 0.95, up) * (0.55 + 0.45 * fbm4(p * 2.6 + t)));
+  // uLight 真正参与：沿主光方向采样噪声差，朝光一侧更亮
+  float grad = fbm4(p * 2.4 + uLight * 0.35 + t) - fbm4(p * 2.4 - uLight * 0.35 + t);
+  float lit = 0.78 + 0.34 * clamp(grad * 1.6 + 0.5, 0.0, 1.0);
+  col += aur * curtain * lit * 0.82;
+  col += mix(aur, vec3(1.0), 0.28) * pow(curtain, 4.0) * 0.30;
+  // 地平线冷光：给整幅一个"天际线"，避免全屏平铺图案
+  col += uAcc[1] * exp(-pow((uv.y - 0.10) * 11.0, 2.0)) * 0.035;
   outColor = vec4(col * uFade, 1.0);
 }`;
 
@@ -10514,6 +11009,9 @@ if(window.matchMedia){
     });
   }catch(_){}
 }
+// 松星的流星是瞬时对象，不进粒子数组：播种时清空，最多同时 2 颗。
+// 声明放在播种函数之前，避免解析期首帧 applyTheme 命中 TDZ。
+let _sxMeteors = [], _sxNextMeteor = 0;
 function initThemeParticles(theme){
   _uParticles = [];
   // 用逻辑像素，与 tickUnified 的坐标系统保持一致
@@ -10535,33 +11033,57 @@ function initThemeParticles(theme){
       });
     }
   }
-  // ── particle: 星链（粒子间近距连线成网；节点走青/紫/蓝三色）──
+  // ── particle: 星链（重做：三处不等密度的簇 + 深度分层）──
+  // 旧实现是 72 点 Math.random()*W/H 均匀撒点 + 全屏近距连线，是最典型的"AI 壁纸"模板。
+  // 现在八成点按高斯落进三个疏密不同的簇，两成游离；z 深度决定大小/亮度/视差与配色。
   else if(theme==='particle'){
-    const n = isMobile?38:72;
+    const n = isMobile?44:80;
+    const gauss = () => Math.sqrt(-2*Math.log(Math.max(1e-6,Math.random()))) * Math.cos(6.283185*Math.random());
+    const CL = [[0.28,0.34,0.115],[0.70,0.56,0.150],[0.52,0.80,0.095]];
     for(let i=0;i<n;i++){
+      const grouped = Math.random()<0.80;
+      const ci = Math.floor(Math.random()*CL.length), c = CL[ci];
+      const x = grouped ? c[0]+gauss()*c[2] : Math.random();
+      const y = grouped ? c[1]+gauss()*c[2]*0.72 : Math.random();
+      const z = Math.random();
       _uParticles.push({
-        x:Math.random()*W, y:Math.random()*H,
-        vx:(Math.random()-0.5)*0.45, vy:(Math.random()-0.5)*0.45,
-        size:0.8+Math.random()*1.8, alpha:0.35+Math.random()*0.5,
+        x:Math.max(0,Math.min(1,x))*W, y:Math.max(0,Math.min(1,y))*H,
+        vx:(Math.random()-0.5)*0.20*(0.35+z), vy:(Math.random()-0.5)*0.20*(0.35+z),
+        size:0.5+z*1.9, alpha:0.14+z*0.56,
         phase:Math.random()*Math.PI*2, speed:0.5+Math.random()*1.5,
-        tint:i%3   // 0 青 / 1 紫 / 2 天蓝（固定三色，光晕精灵可复用，缓存不膨胀）
+        z, group: grouped ? ci : -1,
+        tint: z<0.34 ? 0 : z<0.70 ? 1 : 2   // 按深度取色，不再是 i%3 轮转
       });
     }
   }
-  // ── songxing: 星点飘动（松星特效，保留）──
+  // ── songxing: 松星（重做：银河密度带 + 长尾星等 + 随机流星）──
+  // 旧实现是 Math.random()*W/H 的均匀撒点 + i%5 固定金星 + 全星同频 sin(t*2)，
+  // 画面就是一张均匀星点壁纸；CSS 里那 6 颗流星坐标/周期写死且实际从未注入 DOM（死数据）。
   else if(theme==='songxing'){
-    const n = isMobile?60:120;
+    const n = isMobile?78:150;
+    const gauss = () => Math.sqrt(-2*Math.log(Math.max(1e-6,Math.random()))) * Math.cos(6.283185*Math.random());
+    _sxMeteors = []; _sxNextMeteor = 0;
     for(let i=0;i<n;i++){
-      // 两个属性在初始化期一次算好，绘制循环不再重复计算：
-      //   gold —— 按索引固定 1/5 金星（原写作 seed%5===0，那是对 0~9999 的浮点随机数取模，
-      //           实际恒为 false，drawSongxing 里的金星分支与 sxP1 光晕精灵从未被用到）
-      //   ph   —— 闪烁相位（等价于原来的 seed*30，只是从逐帧计算提到初始化）
-      const seed = Math.random()*9999;
+      let x, y;
+      // 约六成星落在一条斜向银河带里（窄带密、宽带疏），其余均匀散布 —— 画面有视觉重心
+      if(Math.random()<0.62){
+        x = Math.random();
+        const center = 0.20 + 0.46*x + 0.05*Math.sin(x*7.4);
+        const sd = Math.random()<0.62 ? 0.075 : 0.18;
+        y = center + gauss()*sd;
+        if(y<0 || y>1){ x=Math.random(); y=Math.random(); }
+      } else { x=Math.random(); y=Math.random(); }
+      // 星等长尾：多数暗弱、极少数亮；亮星偏暖（不再是机械的每五颗一颗金星）
+      const mag = Math.pow(Math.random(), 3);
       _uParticles.push({
-        x:Math.random()*W, y:Math.random()*H,
-        vx:(Math.random()-0.5)*1, vy:(Math.random()-0.5)*1,
-        size:0.5+Math.random()*2,
-        gold:i%5===0, ph:seed*30
+        x:x*W, y:y*H,
+        vx:(Math.random()-0.5)*0.28, vy:(Math.random()-0.5)*0.22,
+        mag, size:0.45+mag*2.3, alpha:0.09+mag*0.58,
+        gold: Math.random() < 0.08+mag*0.16,
+        ph:Math.random()*6.283,
+        f1:0.5+Math.random()*0.85,      // 两颗不可通约频率叠加：闪烁不再整齐划一
+        f2:1.9+Math.random()*2.8,
+        p2:Math.random()*6.283
       });
     }
   }
@@ -10915,55 +11437,51 @@ const PARTICLE_TINTS = ['94,234,212','167,139,250','56,189,248'];
 function drawParticle(ctx,W,H,dt){
   const t = _uTime, f = dt*60;
   const n = _uParticles.length;
-  // 先推进粒子位置
   for(const p of _uParticles){
-    p.x += (p.vx + Math.sin(t*0.5+p.phase)*0.25)*f;
-    p.y += (p.vy + Math.cos(t*0.4+p.phase)*0.25)*f;
+    // 视差：近处（z 大）漂得更快，远处更慢 —— 深度不是只体现在亮度上
+    p.x += (p.vx + Math.sin(t*0.45+p.phase)*0.18*(0.4+p.z))*f;
+    p.y += (p.vy + Math.cos(t*0.38+p.phase)*0.18*(0.4+p.z))*f;
     if(p.x<0)p.x=W; if(p.x>W)p.x=0;
     if(p.y<0)p.y=H; if(p.y>H)p.y=0;
   }
-  // 近距连线：距离越近越亮。按亮度分 3 档"攒批"后各描一次边，
-  // 原来是每条线一次 beginPath/stroke（75 粒子时每帧可达数百次 draw call），分档后固定 3 次，观感几乎不变
-  const linkDist = Math.min(W,H)*0.18, linkDist2 = linkDist*linkDist;
-  const buckets = [[],[],[]];
+  // 连线只在同簇、深度相近的粒子间发生：保留"链"的语义，不再把整屏织成均匀网格。
+  // 两档攒批，固定 2 次 stroke（旧实现 3 次），draw call 只减不增。
+  const buckets = [[],[]];
   for(let i=0;i<n;i++){
     const a = _uParticles[i];
+    if(a.group<0) continue;
     for(let j=i+1;j<n;j++){
       const b = _uParticles[j];
-      const dx = a.x-b.x, dy = a.y-b.y;
-      const d2 = dx*dx+dy*dy;
-      if(d2<linkDist2){
-        const k = 1-Math.sqrt(d2)/linkDist;   // 0(最远) → 1(最近)
-        if(k<=0.03) continue;
-        // 连线按中点取样避让：落在图表卡片上的一段直接不画（同一条路径批量描边，无法逐段调透明度）
-        if(_uMaskRects.length && maskAlphaAt((a.x+b.x)*0.5, (a.y+b.y)*0.5) <= 0) continue;
-        buckets[k<0.34?0:k<0.67?1:2].push(a.x,a.y,b.x,b.y);
-      }
+      if(b.group!==a.group || Math.abs(a.z-b.z)>0.38) continue;
+      const dx = a.x-b.x, dy = a.y-b.y, d2 = dx*dx+dy*dy;
+      const lim = Math.min(W,H)*(0.07+0.09*Math.min(a.z,b.z));
+      if(d2>=lim*lim) continue;
+      const k = 1-Math.sqrt(d2)/lim;
+      if(k<=0.10) continue;
+      // 连线按中点取样避让：落在图表卡片上的一段直接不画
+      if(_uMaskRects.length && maskAlphaAt((a.x+b.x)*0.5,(a.y+b.y)*0.5)<=0) continue;
+      buckets[k<0.4?0:1].push(a.x,a.y,b.x,b.y);
     }
   }
-  const LINK_ALPHA = [0.10,0.20,0.32];
-  for(let bi=0;bi<3;bi++){
+  const LINK_ALPHA = [0.055,0.15];
+  for(let bi=0;bi<2;bi++){
     const seg = buckets[bi];
     if(!seg.length) continue;
     const alpha = LINK_ALPHA[bi]*_uAlphaBase;
     if(alpha<=0.01) continue;
-    ctx.strokeStyle = `rgba(94,234,212,${alpha})`;
+    ctx.strokeStyle = `rgba(111,183,201,${alpha})`;
     ctx.lineWidth = 0.5;
     ctx.beginPath();
     for(let s=0;s<seg.length;s+=4){ ctx.moveTo(seg[s],seg[s+1]); ctx.lineTo(seg[s+2],seg[s+3]); }
     ctx.stroke();
   }
-  // 节点：恒定亮度的发光点
-  // 原来按 sin 呼吸、并在最亮瞬间补一圈十字星芒——实测那两下"闪"观感很像噪点，不如恒定亮度干净。
-  // 点与点之间的亮度层次由各自固定的 p.alpha（初始随机）提供，不需要靠时间调制
-  // 每个色调预计算一个精灵（见 drawStardust 的说明）
   const parSprites = PARTICLE_TINTS.map((rgb, i) => glowSprite('parN'+i, 32, [0,`rgba(${rgb},1)`,0.5,`rgba(${rgb},0.25)`,1,'rgba(0,0,0,0)']));
   for(const p of _uParticles){
-    const ma = maskFactor(p.x, p.y); if(ma <= 0) continue;
+    const ma = maskFactor(p.x, p.y); if(ma<=0) continue;
     const rgb = PARTICLE_TINTS[p.tint] || PARTICLE_TINTS[0];
     const spr = parSprites[p.tint] || parSprites[0];
-    blit(ctx, spr, p.x, p.y, p.size*2.8, p.alpha);
-    ctx.fillStyle = `rgba(${rgb},${Math.min(1,p.alpha*1.35*ma)})`;
+    blit(ctx, spr, p.x, p.y, p.size*2.8, p.alpha*ma);
+    ctx.fillStyle = `rgba(${rgb},${Math.min(1,p.alpha*1.25*ma)})`;
     ctx.beginPath(); ctx.arc(p.x,p.y,p.size*0.55,0,Math.PI*2); ctx.fill();
   }
 }
@@ -11003,46 +11521,83 @@ function drawSongxing(ctx,W,H,dt){
   const t = _uTime, f = dt*60;
   const sprCool = glowSprite('sxP0',48,SX_STAR_STOPS[0]);
   const sprGold = glowSprite('sxP1',48,SX_STAR_STOPS[1]);
-  for(let p of _uParticles){
-    // 缓慢漂移，到底部后循环回顶部
-    p.y+=p.vy*f;if(p.y>H+10){p.y=-10;p.x=Math.random()*W;}
-    // 与「星河」同一处理：热力图/预测图区内的星点渐隐（星点与数据格子混在一起会被误读成数据点）
-    const ma=maskAlphaAt(p.x,p.y); if(ma<=0) continue;
-    const twinkle=Math.sin(t*2+p.ph);
-    const alpha=(0.06+(twinkle+1)*0.18)*ma;
-    const gi=p.gold?1:0, c=SX_STAR_RGB[gi];
-    blit(ctx, gi?sprGold:sprCool, p.x, p.y, p.size*3, alpha);
-    ctx.fillStyle=`rgba(${c},${Math.min(1,alpha*1.2)})`;ctx.beginPath();ctx.arc(p.x,p.y,p.size*0.6,0,Math.PI*2);ctx.fill();
+  for(const p of _uParticles){
+    p.x += p.vx*f; p.y += p.vy*f;
+    if(p.y > H+12){ p.y = -12; p.x = Math.random()*W; }
+    if(p.x < -12) p.x = W+12; else if(p.x > W+12) p.x = -12;
+    // 与「星河」同一处理：热力图/预测图区内的星点渐隐，避免被误读成数据点
+    const ma = maskAlphaAt(p.x,p.y); if(ma<=0) continue;
+    const tw = 0.5 + 0.34*Math.sin(t*p.f1+p.ph) + 0.16*Math.sin(t*p.f2+p.p2);
+    const alpha = Math.max(0.03, tw) * p.alpha * ma;
+    const gi = p.gold?1:0, c = SX_STAR_RGB[gi];
+    blit(ctx, gi?sprGold:sprCool, p.x, p.y, p.size*3.2, alpha);
+    ctx.fillStyle = `rgba(${c},${Math.min(1,alpha*1.25)})`;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.size*0.6,0,Math.PI*2); ctx.fill();
+  }
+  // 流星：泊松间隔出现，方位/倾角/长度/速度全部取样；淡入淡出，尾迹沿真实运动方向
+  if(t >= _sxNextMeteor){
+    _sxNextMeteor = t + 5 + Math.random()*7;
+    const fromLeft = Math.random()<0.5;
+    _sxMeteors.push({
+      x: fromLeft ? -80 : W+80,
+      y: H*(0.04+Math.random()*0.46),
+      vx: (fromLeft?1:-1)*(W*0.26+Math.random()*W*0.20),
+      vy: H*(0.06+Math.random()*0.10),
+      len: 70+Math.random()*110, life:0, dur:0.8+Math.random()*0.8
+    });
+    if(_sxMeteors.length>2) _sxMeteors.shift();
+  }
+  for(let i=_sxMeteors.length-1;i>=0;i--){
+    const m = _sxMeteors[i];
+    m.life += dt;
+    if(m.life>=m.dur){ _sxMeteors.splice(i,1); continue; }
+    m.x += m.vx*dt; m.y += m.vy*dt;
+    const a = Math.sin(Math.PI*(m.life/m.dur))*0.62;
+    if(a<=0.01) continue;
+    const sp = Math.hypot(m.vx,m.vy)||1;
+    const ex = m.x-m.vx/sp*m.len, ey = m.y-m.vy/sp*m.len;
+    const g = ctx.createLinearGradient(m.x,m.y,ex,ey);
+    g.addColorStop(0,`rgba(230,222,255,${a})`);
+    g.addColorStop(0.25,`rgba(196,179,230,${a*0.45})`);
+    g.addColorStop(1,'rgba(196,179,230,0)');
+    ctx.strokeStyle = g; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(m.x,m.y); ctx.lineTo(ex,ey); ctx.stroke();
   }
 }
-// ── ripple: 波纹（2D 同心水波纹环，时间驱动、不依赖粒子）──
-// 3 个“落点”沿李萨如轨迹缓慢游走、边移动边周期性起波；环画成略扁的椭圆（更像俯瞰水面），
-// 节奏慢、半径大。环上缘叠一道更亮的短弧读作“水面反光”。直接 stroke → 逐处乘 maskFactor 做图表避让（红线）。
+// ── ripple: 波纹（重做：一主两辅的不对称涟漪）──
+// 旧实现是 3 个等权落点 × 3 个等相位环（k/3）、匀速线性扩张、线性衰减、固定高光弧，
+// 读起来像 UI 图标而不是水面。现在主源承担构图重心，两辅源更弱更慢；
+// 每环相位不等距、半径缓动（先快后慢）、透明度按感知曲线衰减、高光弧随波前漂移。
 const RIPPLE_SRC = [
-  {ax:0.34,ay:0.40,rx:0.20,ry:0.13,f1:0.030,f2:0.041,p1:0.4,p2:1.9,ph:0.0,per:7.5},
-  {ax:0.64,ay:0.58,rx:0.18,ry:0.15,f1:0.026,f2:0.035,p1:2.3,p2:0.7,ph:2.4,per:8.6},
-  {ax:0.50,ay:0.30,rx:0.22,ry:0.11,f1:0.034,f2:0.022,p1:4.1,p2:3.0,ph:4.8,per:6.9},
+  {ax:0.32,ay:0.46,rx:0.13,ry:0.08,f1:0.023,f2:0.031,p1:0.7,p2:2.1,ph:0.0,per:9.2,weight:1.00,rings:4,tilt:-0.18,squash:0.66},
+  {ax:0.72,ay:0.62,rx:0.16,ry:0.11,f1:0.019,f2:0.027,p1:2.6,p2:0.9,ph:3.1,per:11.4,weight:0.52,rings:3,tilt: 0.24,squash:0.58},
+  {ax:0.58,ay:0.24,rx:0.20,ry:0.09,f1:0.029,f2:0.018,p1:4.3,p2:3.4,ph:5.4,per:13.1,weight:0.30,rings:2,tilt: 0.10,squash:0.72},
 ];
 function drawRipple(ctx,W,H,dt){
   const t=_uTime;
   const th=getTheme(_uTheme)||THEMES.ripple;
   const rgb=hexToRgbStr(th.accent)||'99,199,214';
   const rgb2=hexToRgbStr(th.accent3)||'207,227,230';
-  const span=Math.min(W,H)*0.32, squash=0.62;   // 竖向压扁 → 椭圆，读作“俯瞰的水面”
+  const span=Math.min(W,H)*0.34;
   ctx.save(); ctx.lineWidth=1;
   for(const s of RIPPLE_SRC){
     const cx=(s.ax + s.rx*Math.sin(t*s.f1*6.283 + s.p1))*W;
     const cy=(s.ay + s.ry*Math.sin(t*s.f2*6.283 + s.p2))*H;
     const ma=maskFactor(cx,cy); if(ma<=0) continue;
-    for(let k=0;k<3;k++){
-      const phase=(((t + s.ph)/s.per) + k/3) % 1.0;
-      const r=phase*span;
-      const a=(1-phase)*0.12*ma;                // 峰值 α 比热力图底色低一个量级
-      if(a<=0.004||r<=0.5) continue;
+    for(let k=0;k<s.rings;k++){
+      // 斐波那契式相位间隔 + 轻微抖动：不再是 k/3 的等距同心环
+      const ph = ((t+s.ph)/s.per + k*0.231 + Math.sin(k*2.4+s.ph)*0.021) % 1;
+      // 缓动扩张：刚起波快、外扩后慢，接近真实水滴
+      const r = (1-Math.pow(1-ph,2.1)) * span * (0.72+0.28*s.weight);
+      // 感知衰减：前段留得住，末段快速消失
+      const a = Math.pow(1-ph,1.7) * 0.19 * s.weight * ma;
+      if(a<=0.003||r<=0.5) continue;
       ctx.globalAlpha=a; ctx.strokeStyle=`rgba(${rgb},1)`;
-      ctx.beginPath(); ctx.ellipse(cx,cy,r,r*squash,0,0,Math.PI*2); ctx.stroke();
-      ctx.globalAlpha=Math.min(1,a*1.6); ctx.strokeStyle=`rgba(${rgb2},1)`;   // 顶部高光弧
-      ctx.beginPath(); ctx.ellipse(cx,cy,r,r*squash,0,Math.PI*1.15,Math.PI*1.85); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(cx,cy,r,r*s.squash,s.tilt,0,Math.PI*2); ctx.stroke();
+      // 高光弧随相位沿波前漂移，不再固定在 1.15π~1.85π
+      const start = Math.PI*(0.9+0.35*Math.sin(ph*3.1+s.ph));
+      ctx.globalAlpha=Math.min(1,a*1.5); ctx.strokeStyle=`rgba(${rgb2},1)`;
+      ctx.beginPath(); ctx.ellipse(cx,cy,r,r*s.squash,s.tilt,start,start+Math.PI*0.42); ctx.stroke();
     }
   }
   ctx.restore(); ctx.globalAlpha=_uAlphaBase;
@@ -11350,7 +11905,7 @@ document.addEventListener('click', (e) => {
 });
 </script>
 <script>
-const SW_VERSION = '170';   // ⚠️ 必须与 sw.js 里的 CACHE 版本号（learn-vNN）同步递增，否则离线缓存不会刷新（sync-www.js 已加校验）。图标等预缓存资源变更时也必须递增
+const SW_VERSION = '173';   // ⚠️ 必须与 sw.js 里的 CACHE 版本号（learn-vNN）同步递增，否则离线缓存不会刷新（sync-www.js 已加校验）。图标等预缓存资源变更时也必须递增
 /* 原生壳里不注册 Service Worker：资源本来就随 APK 一起打包，SW 只会多一层启动开销与"缓存住旧资源"的风险；
    而且网页版那句「有新版本可用，是否立即刷新？」在 App 里含义错位 —— 装一次新版 APK（sw.js 变了）就弹一次。
    老版本已经在原生壳里注册过：光"不再注册"不够 —— 那个 SW 仍会接管页面继续发旧缓存，这里一并注销并清缓存。

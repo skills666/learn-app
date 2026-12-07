@@ -21,6 +21,8 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { TextEncoder } = require('util');
+const { Blob } = require('buffer');
 
 const ROOT = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -118,7 +120,7 @@ function extractConst(name){
 }
 
 /* ---------- 组装沙箱：被依赖的调度/存储函数用替身，只测目标函数自身逻辑 ---------- */
-const funcs = ['esc', 'ic', 'sq', 'renderTitle', 'stripMarkdown', 'mdToPlain', 'parseMarkdownToDoc', 'renderAnswer', 'csvCell', 'estimateYears', 'fsrsFromRate', 'applySm2Grade', 'dayKeyOf', 'dayIndexOf', 'normalizeDocs', 'warLogAdd', 'warLogUndo', 'warDevId', 'warDayMap', 'warLocalBucket', 'warDayAgg', 'warLogTrim', 'warLogMerge', 'revLogUndo', 'feedHotFromMemory', 'hotLiveQueue', 'buildMemoryQueue', 'undoMemoryGrade', 'skipMemoryQuestion', 'fsrsClamp', 'fsrsStateOf', 'fsrsRetrievability', 'retrievabilityOf', 'memRHtml', 'memOverdueTone', 'buildAnalyticsData', 'buildForecastHtml', 'levelOf', 'lvRank', 'buildLvBarHtml', 'invalidateMemQueue', 'bumpLvCounts', 'computeLvCounts', 'effectiveNextOf', 'overdueOf', 'pruneHot', 'pruneOrphanProgress', 'hmCivil', 'hmDayKey', 'warPrevKey', 'buildWarReport', 'warEntryKey', 'hmDayCounts', 'hmDayNo', 'warDayAge', 'warFoldBucket', 'warDayMidnight'];
+const funcs = ['esc', 'ic', 'sq', 'renderTitle', 'stripMarkdown', 'mdToPlain', 'parseMarkdownToDoc', 'renderAnswer', 'csvCell', 'xlsxXmlEscape', 'xlsxColName', 'crc32', 'zipStore', 'buildXlsxBytes', 'buildXlsxBlob', 'buildQuestionBankRows', 'estimateYears', 'fsrsFromRate', 'applySm2Grade', 'dayKeyOf', 'dayIndexOf', 'normalizeDocs', 'warLogAdd', 'warLogUndo', 'warDevId', 'warDayMap', 'warLocalBucket', 'warDayAgg', 'warLogTrim', 'warLogMerge', 'revLogUndo', 'feedHotFromMemory', 'hotLiveQueue', 'buildMemoryQueue', 'undoMemoryGrade', 'skipMemoryQuestion', 'fsrsClamp', 'fsrsStateOf', 'fsrsRetrievability', 'retrievabilityOf', 'memRHtml', 'memOverdueTone', 'buildAnalyticsData', 'buildForecastHtml', 'levelOf', 'lvRank', 'buildLvBarHtml', 'invalidateMemQueue', 'bumpLvCounts', 'computeLvCounts', 'effectiveNextOf', 'overdueOf', 'pruneHot', 'pruneOrphanProgress', 'hmCivil', 'hmDayKey', 'warPrevKey', 'buildWarReport', 'warEntryKey', 'hmDayCounts', 'hmDayNo', 'warDayAge', 'warFoldBucket', 'warDayMidnight'];
 const parts = funcs.map(n => {
   const f = extractFunction(n);
   if (!f) throw new Error('提取函数失败（可能已改名）：' + n);
@@ -205,9 +207,9 @@ ${rThConsts}
 ${lvConsts}
 ${iconPathsConst}
 ${parts.join('\n')}
-({ esc, renderTitle, stripMarkdown, mdToPlain, parseMarkdownToDoc, renderAnswer, csvCell, estimateYears, fsrsFromRate, applySm2Grade, dayKeyOf, dayIndexOf, normalizeDocs, warLogAdd, warLogUndo, warDevId, warDayAgg, warLogMerge, revLogUndo, Rate, RATE_META, MASTERED_MIN_DAYS, levelOf, lvRank, LV_S_TH, buildLvBarHtml, invalidateMemQueue, bumpLvCounts, computeLvCounts, feedHotFromMemory, hotLiveQueue, buildMemoryQueue, undoMemoryGrade, skipMemoryQuestion, retrievabilityOf, R_GOOD_TH, R_WARN_TH, FSRS_MAX_INTERVAL, memRHtml, memOverdueTone, buildAnalyticsData, buildForecastHtml, getProgress: () => PROGRESS, getHot: () => HOT, getWarLog: () => WARLOG, getRevLog: () => REVLOG, getMemory: () => memory, getDocs: () => DOCS, getLvCache: () => _lvCountsCache, getLS: () => LS, hmDayKey, warPrevKey, buildWarReport, warEntryKey, hmDayCounts, hmDayNo, warLogTrim });
+({ esc, renderTitle, stripMarkdown, mdToPlain, parseMarkdownToDoc, renderAnswer, csvCell, xlsxXmlEscape, xlsxColName, crc32, zipStore, buildXlsxBytes, buildXlsxBlob, buildQuestionBankRows, estimateYears, fsrsFromRate, applySm2Grade, dayKeyOf, dayIndexOf, normalizeDocs, warLogAdd, warLogUndo, warDevId, warDayAgg, warLogMerge, revLogUndo, Rate, RATE_META, MASTERED_MIN_DAYS, levelOf, lvRank, LV_S_TH, buildLvBarHtml, invalidateMemQueue, bumpLvCounts, computeLvCounts, feedHotFromMemory, hotLiveQueue, buildMemoryQueue, undoMemoryGrade, skipMemoryQuestion, retrievabilityOf, R_GOOD_TH, R_WARN_TH, FSRS_MAX_INTERVAL, memRHtml, memOverdueTone, buildAnalyticsData, buildForecastHtml, getProgress: () => PROGRESS, getHot: () => HOT, getWarLog: () => WARLOG, getRevLog: () => REVLOG, getMemory: () => memory, getDocs: () => DOCS, setDocs: d => { DOCS = d; }, getLvCache: () => _lvCountsCache, getLS: () => LS, hmDayKey, warPrevKey, buildWarReport, warEntryKey, hmDayCounts, hmDayNo, warLogTrim });
 `;
-const api = vm.runInContext(harness, vm.createContext({}), { filename: 'extracted.js' });
+const api = vm.runInContext(harness, vm.createContext({ TextEncoder, Blob }), { filename: 'extracted.js' });
 
 let pass = 0, fail = 0;
 function ok(cond, label, extra){
@@ -311,6 +313,33 @@ console.log('\n[csvCell · 导出安全]');
 {
   ok(api.csvCell('=1+2') === '"\'=1+2"', 'CSV 公式注入防护', api.csvCell('=1+2'));
   ok(api.csvCell('a"b') === '"a""b"', 'CSV 引号转义', api.csvCell('a"b'));
+}
+
+console.log('\n[buildXlsxBytes · xlsx 导出]');
+{
+  const bytes = api.buildXlsxBytes([['文档', '题目'], ['Java', '=1+2 <a>']], '题库/测试');
+  const zipText = Buffer.from(bytes).toString('utf8');
+  ok(bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04,
+     'xlsx 是标准 zip 容器（PK\\x03\\x04）', [bytes[0], bytes[1], bytes[2], bytes[3]].join(','));
+  ok(zipText.indexOf('[Content_Types].xml') !== -1 && zipText.indexOf('xl/worksheets/sheet1.xml') !== -1,
+     '包含内容类型与工作表条目');
+  ok(zipText.indexOf('&lt;a&gt;') !== -1 && zipText.indexOf('=1+2') !== -1,
+     'XML 特殊字符转义，公式样答案仍作为 inlineStr 文本保留');
+  ok(zipText.indexOf('name="题库_测试"') !== -1, '工作表名过滤非法字符');
+  const blob = api.buildXlsxBlob([['x']], 'S');
+  ok(blob.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+     'Blob MIME 是 xlsx', blob.type);
+  api.setDocs([
+    { title: 'Java', questions: [{ title: '扩容', answer: 'LOAD_FACTOR' }, { title: 'ConcurrentHashMap', answer: 'CAS + synchronized' }] },
+    { title: 'Redis', questions: [{ title: '持久化', answer: 'RDB AOF' }] }
+  ]);
+  const rows = api.buildQuestionBankRows();
+  api.setDocs([]);
+  ok(rows.length === 4 && rows[0].join(',') === 'id,问题,答案'
+     && rows[1][0] === 1 && rows[1][1] === '扩容' && rows[1][2] === 'LOAD_FACTOR'
+     && rows[2][0] === 2 && rows[2][1] === 'ConcurrentHashMap'
+     && rows[3][0] === 3 && rows[3][1] === '持久化',
+     '题库行 = 表头 + 全局 id/问题/答案（不按文档重置）', JSON.stringify(rows));
 }
 
 console.log('\n[applySm2Grade · 记忆模式入口（入参 = 评分档位 1-4）]');
@@ -1153,8 +1182,9 @@ console.log('\n[关键实现点静态断言]');
      '空题库有导入引导（文档页 / 记忆页），且导入入口只有一份实现');
   ok(!/_uRipples/.test(html) && !/^let cloze = /m.test(html) && !/id="tabs"/.test(html),
      '回忆训练遗留状态对象 / 未使用的 _uRipples / 死 id 已清除');
-  ok(/\$\('#themePopup'\)\]\.filter\(el=>el&&el\.classList\.contains\('show'\)\)\.pop\(\)/.test(html),
-     '主题弹窗已纳入 Tab 焦点陷阱');
+  ok(/function _topLayer\(\)/.test(html) && /\.modal-bg\.show, \.theme-popup\.show, \.confirm-ov/.test(html)
+     && !/const dlg = confirmOv \|\|/.test(html),
+     '焦点陷阱只留一套：主题弹窗与确认框都由 _topLayer 统一纳入（不再有两份漂移的筛选条件）');
   ok(/role="button" tabindex="0" aria-expanded="/.test(html) && /card\.setAttribute\('aria-expanded', memory\.flipped\?'true':'false'\)/.test(html),
      '记忆卡对读屏/键盘暴露"可展开"语义');
   ok(/function saveCloudPayload\(/.test(html) && !/\(await Store\.saveDocs\(newDocs\)\) && \(await Store\.saveProgress/.test(html),
@@ -1678,11 +1708,16 @@ console.log('\n[关键实现点静态断言]');
    ok(/if\(top\.id === 'addModal' \|\| top\.id === 'editModal'\)\{/.test(html)
       && /confirmDialog\('关闭后会丢失正在编辑的内容，确定关闭吗？'\)/.test(html),
       'Android 返回键对「添加/编辑题目」先确认，不再直接关掉丢草稿');
-   // 导出提示必须等真实结果：四个导出点都走 exportWithToast，downloadBlob 不再被直接调用
-   ok(/async function exportWithToast\(blob, filename, okMsg\)\{/.test(html)
+   // 导出提示必须等真实结果：五个导出点都走 exportWithToast，downloadBlob 不再被直接调用
+   ok(/async function exportWithToast\(blob, filename, okMsg, binary\)\{/.test(html)
       && (html.match(/downloadBlob\(/g) || []).length === 2
-      && (html.match(/exportWithToast\(blob, `/g) || []).length === 4,   // 只数调用点：定义签名传的是 filename
-      '导出改为「成功才提示」：四个导出点统一走 exportWithToast（此前不等结果就 toast 已导出）');
+      && (html.match(/exportWithToast\(blob, `/g) || []).length === 5,   // 只数调用点：定义签名传的是 filename
+      '导出改为「成功才提示」：五个导出点统一走 exportWithToast（此前不等结果就 toast 已导出）');
+   ok(/id="exportXlsxBtn"/.test(html)
+      && /function exportQuestionBankXlsx\(\)/.test(html)
+      && /buildXlsxBlob\(buildQuestionBankRows\(\), '题库'\)/.test(html)
+      && /exportWithToast\(blob, `题库导出-\$\{dateStr\(\)\}\.xlsx`, '已导出 Excel 题库（xlsx）', true\)/.test(html),
+      '题库导出新增 xlsx：独立按钮 + 原生二进制落盘（base64）');
    // 无障碍 / CSP / dvh：三条与用户规模无关的廉价修复
    ok(/id="ovDueCard"\$\{todo>0\?` role="button" tabindex="0"/.test(html)
       && /connect-src 'self' https: http:\/\/localhost:\* http:\/\/127\.0\.0\.1:\*;/.test(html)
@@ -1748,6 +1783,50 @@ console.log('\n[关键实现点静态断言]');
       '保存修改会作废 _memCardQid / _pracQid 后重渲染（当前卡立即显示新内容）');
    ok(!/\.q,\.ov-card,\.memory-card,\.theme-card,\.grill-mode-card,\.pbar/.test(html),
       '正文卡片不再设 touch-action:manipulation（长按选区不能被当成普通手势）');
+   // —— 本轮体验改造的门禁 ——
+   ok(/class="toast-stack" id="toast"/.test(html)
+      && /const TOAST_MAX = 3, TOAST_MS = \{/.test(html)
+      && /el\.className = 'toast t-' \+ type/.test(html)
+      && /o\.action && typeof o\.action\.label/.test(html),
+      '提示改为分级队列（成功/警告/失败分色、多条并存、可带撤销按钮），不再单槽覆盖');
+   ok(/<nav class="crumb" id="crumb"/.test(html)
+      && /function syncBreadcrumb\(\)/.test(html)
+      && /function initViewHistory\(\)/.test(html)
+      && /if\(isNativeApp\(\)\) return;[\s\S]{0,400}window\.addEventListener\('popstate'/.test(html),
+      '下钻页有面包屑；浏览器历史只在网页端接入（App 端不干扰原生返回键）');
+   ok(!/void c\.offsetWidth/.test(html)
+      && /el\.animate\(\[/.test(html)
+      && /class="sr-only" id="chartA11y"/.test(html)
+      && /function buildDsrRadar\(/.test(html),
+      '切页入场改 WAAPI 不再强制同步布局；趋势图有读屏替代文本；DSR 三维画像落地');
+   // 雷达图：轴名比画布宽会被 SVG 裁掉（实测 120 宽时两侧各溢出 3~6px）；
+   // S 是稳定性天数，不能用排期上限 FSRS_MAX_INTERVAL 当分母，否则永远顶满
+   ok(/viewBox="0 0 150 108"/.test(html)
+      && /\['稳定性 S',75,11\],\['易度 1−D',24,98\],\['可提取性 R',126,98\]/.test(html)
+      && /s\/\(s\+21\)/.test(html)
+      && !/s\/\(FSRS_MAX_INTERVAL\|\|7\)/.test(html),
+      '记忆画像的三根轴名都落在 viewBox 内；S 轴用饱和曲线归一化，不再被排期上限顶满');
+   ok(/html\.reduce-motion \*/.test(html)
+      && /classList\.contains\('reduce-motion'\)/.test(html)
+      && /_rmq\.addEventListener\('change'/.test(html),
+      '减动效统一由 html.reduce-motion 一个开关驱动，CSS 与 JS 不再各判一次');
+   ok(/navigator\.vibrate\(rate===Rate\.AGAIN/.test(html)
+      && /if\(!await confirmDialog\(_pullMsg\)/.test(html),
+      'App 评分有分档触觉回执；云拉取确认给出篇数/题数差异预览');
+   // —— 主题重做的门禁：四套模板感最强的主题不再回到均匀撒点/规则几何 ——
+   ok(/function drawSongxing[\s\S]{0,2600}_sxMeteors\.push/.test(html)
+      && /mag, size:0\.45\+mag\*2\.3/.test(html)
+      && !/gold:i%5===0/.test(html),
+      '松星改为银河密度带 + 长尾星等 + 泊松间隔流星');
+   ok(/const RIPPLE_SRC = \[\s*\{ax:0\.32/.test(html)
+      && /k\*0\.231/.test(html) && /Math\.pow\(1-ph,1\.7\)/.test(html),
+      '波纹改为一主两辅的不对称涟漪，不再等距同心 + 匀速线性扩张');
+   ok(/const CL = \[\[0\.28,0\.34,0\.115\]/.test(html)
+      && /b\.group!==a\.group/.test(html),
+      '粒子改为三处不等密度簇 + 深度视差，连线只在簇内');
+   ok(/float grad = fbm4\(p \* 2\.4 \+ uLight/.test(html)
+      && /center \+ bend \+ drift/.test(html),
+      '极光改为有曲率会汇聚的帘幕，uLight 不再只是声明不读取');
 }
 
 console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败');
