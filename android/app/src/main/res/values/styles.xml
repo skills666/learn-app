@@ -17,8 +17,13 @@
                 每次打开手机应用都先喷一屏黑 —— 那一屏在任何网页代码之前，网页侧追不上，
                 只能改这里：底色现在是 @color/startupWindowBg，跟系统深浅走（值在 values/ 与 values-night/）；
              2) edge-to-edge 后 WebView 铺满整屏（见 MainActivity 的 EdgeToEdge.enable），这块底色
-                理论上露不出来，只在首帧前可见 —— 运行期主题的实时同步仍由 Web 侧负责。 -->
-        <item name="android:background">@color/startupWindowBg</item>
+                理论上露不出来，只在首帧前可见 —— 运行期主题的实时同步仍由 Web 侧负责。
+             ⚠️ 必须写 android:windowBackground，不能写 android:background：后者是 View 的默认背景，
+               写进主题会让所有没显式设背景的原生 View 都吃上这块纯色（Capacitor 模板原本用 @null
+               把它清掉）。实测后果：长按选字时系统浮出的选区工具条（FloatingActionMode）里每个子 View
+               都被刷成一大片 #0D0E17 近黑矩形，把操作条盖成“一大片黑框框”、按钮都点不到。 -->
+        <item name="android:windowBackground">@color/startupWindowBg</item>
+        <item name="android:background">@null</item>
         <!-- 系统栏图标明暗：启动期底色现在是“跟系统深浅”而不是“恒为深色”，所以这里也得跟着走；
              资源引用对 android:window* 属性成立（bool 同样在两套 values 里成对定义）。
              运行期仍由 Web 侧 SafeArea.setSystemBarsStyle 按“应用主题”接管（见 index.html 的 applyTheme）。 -->

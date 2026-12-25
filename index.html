@@ -270,7 +270,7 @@
   .crumb[hidden]{display:none}
   .crumb .cb{position:relative;border:none;background:none;color:var(--muted);font:inherit;cursor:pointer;padding:3px 2px;border-radius:var(--r-xs)}
   .crumb .cb::before{content:'';position:absolute;inset:-8px -4px}
-  .crumb .cb:hover{color:var(--accent)}
+  @media (hover:hover){ .crumb .cb:hover{color:var(--accent)} }
   .crumb .cb:last-child{color:var(--text);font-weight:600;cursor:default}
   .crumb .sep{opacity:.5;flex:none}
   /* min-width 是必需的，不是保险：flex:1 展开等于 flex-basis:0%，换行计算时这根条被当成 0 宽的项，
@@ -582,7 +582,7 @@
      只有搜索页能这么用 —— 浏览页的 .q 卡片要参与 flipAway，靠真实 getBoundingClientRect 算位移，
      被跳过的元素会返回估算值，删除动画会算错。 */
   .sr-item{border-radius:var(--r-lg);padding:12px 16px;margin-bottom:8px;content-visibility:auto;contain-intrinsic-size:auto 110px;
-           transition:border-color var(--dur-fast)}
+           transition:border-color var(--dur-fast);cursor:pointer}
   /* 列表条目只做描边点亮：不上浮不位移不投影 */
   @media (hover:hover){
     .sr-item:hover{border-color:var(--line2)}
@@ -1039,6 +1039,11 @@
     .qtitle{font-size:var(--fs-ui)}
     .grill-msg{font-size:var(--fs-ui);max-width:90%}
     .qacts{gap:8px}
+    /* 题目浏览卡片：四颗操作键横排会把标题挤成每行三四个字、英文单词被拆断；
+       窄屏让操作行落到标题下方，标题占满整行 */
+    .content[data-view="browse"] .q .qhead{flex-wrap:wrap}
+    .content[data-view="browse"] .q .qtitle{flex:1 1 calc(100% - 44px)}
+    .content[data-view="browse"] .q .qacts{order:5;width:100%;justify-content:flex-end;margin-top:8px}
     /* 尺寸交给主表的 --ctl-md 控件高度令牌（见「控件高度」那段），这里只留字号 */
     .iconbtn{font-size:var(--fs-ui)}
     /* .doc-head h2 的字号已交给 clamp（≤768 时收敛到 20px），不在断点处硬切 */
@@ -2011,7 +2016,12 @@ function prefersReduce(){
 }
 function invalidateReduceMotion(){
   _reduceMotion = null;
-  try{ document.documentElement.classList.remove('reduce-motion'); }catch(_){}
+  // 只作废缓存前先把 class 同步回系统真实偏好：旧实现无条件 remove，
+  // 而上层 change 监听随后不会再补一次 → 系统中途打开「减少动态效果」时 class 反被摘掉
+  try{
+    const on = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    document.documentElement.classList.toggle('reduce-motion', on);
+  }catch(_){}
 }
 // 系统偏好中途变化：同步唯一的 class，CSS/JS 自动一起切换（原实现 JS 侧缓存永不刷新）
 try{
@@ -3739,6 +3749,7 @@ function warnSilent(tag, e){
    现在每条提示是独立卡片，自动按文案分级，最多叠 3 条，重要的可带一个操作按钮（撤销）。
    自动分级只对调用方没显式给 type 的情况生效 —— 显式 type 优先（未来新增调用点用）。 */
 const TOAST_MAX = 3, TOAST_MS = {success:3200, info:3200, warn:4600, error:5600};
+const TOAST_ACTION_MS = 6000;   // 带操作按钮（撤销）的提示留久一点：3 秒内看清并点中撤销太难
 function toast(msg, opts){
   const stack = $('#toast'); if(!stack || !msg) return;
   const o = (opts && typeof opts === 'object') ? opts : {};
@@ -3774,10 +3785,13 @@ function toast(msg, opts){
   while(stack.children.length > TOAST_MAX) stack.removeChild(stack.firstChild);
   requestAnimationFrame(()=>el.classList.add('show'));
   const arm = (ms) => { clearTimeout(timer); timer = setTimeout(dismiss, ms); };
-  arm(o.duration || TOAST_MS[type] || TOAST_MS.info);
-  // 桌面端悬停暂停、移开后给一点缓冲再消失；触屏没有 pointerenter，不影响原计时
-  el.addEventListener('pointerenter', ()=>clearTimeout(timer));
-  el.addEventListener('pointerleave', ()=>{ if(!done) arm(1200); });
+  arm(o.duration || (o.action ? TOAST_ACTION_MS : TOAST_MS[type]) || TOAST_MS.info);
+  // 只在真正能悬停的桌面端做「悬停暂停、移开后给一点缓冲再消失」：
+  // 触屏 tap 同样会派发 pointerenter + pointerleave，旧写法让点一下长报错提示就被重排成 1.2s 后消失
+  if(window.matchMedia && window.matchMedia('(hover:hover)').matches){
+    el.addEventListener('pointerenter', ()=>clearTimeout(timer));
+    el.addEventListener('pointerleave', ()=>{ if(!done) arm(1200); });
+  }
   return dismiss;
 }
 /* 写入失败横幅的挂载。放在这里而不是 init() 里：它与 toast 同属「全局反馈通道」，
@@ -4026,7 +4040,7 @@ function renderOverview(c){
   // 空题库引导：新装后这一页此前只有一排 0 和 ¥0，没有任何「下一步」的入口 ——
   // 而文档页早就有同样的引导（见 syncDocs 的 docsEmptySlot），这里复用同一个 openImportPicker。
   const emptyLead = (tq === 0)
-    ? `<div class="empty"><div class="big">${ic('book')}</div>题库还是空的。先导入 JSON / Markdown 题库，或从零新建一篇文档。</div>
+    ? `<div class="empty"><div class="big">${ic('book')}</div>题库还是空的。先导入 JSON / Markdown 题库。</div>
        <div style="text-align:center;margin:0 0 16px"><button type="button" class="btn primary" id="ovImport">${ic('upload')} 导入题库（JSON / Markdown）</button></div>`
     : '';
   c.innerHTML = emptyLead + `
@@ -4161,12 +4175,15 @@ function drawChart(days, mode, hoverIdx){
   const barW = (W-padL-padR)/days;
   const chartH = H-padT-padB;
 
-  // Grid lines
+  // Grid lines：max≤3 时按整数分档（0..max），更大的值取 4 档等距整数。
+  // 旧实现固定 4 档再 Math.round：max=1 时纵轴是 0,0,1,1，max=2 时是 0,1,1,2，刻度自相矛盾
+  const tickN = max <= 3 ? max : 3;
   ctx.strokeStyle=lineColor; ctx.lineWidth=0.5; ctx.fillStyle=mutedColor; ctx.font=fs+'px '+ff;
-  for(let i=0;i<=3;i++){
-    const y = padT+chartH*(1-i/3);
+  ctx.textAlign='left';
+  for(let i=0;i<=tickN;i++){
+    const y = padT+chartH*(1-i/tickN);
     ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(W-padR,y); ctx.stroke();
-    ctx.fillText(Math.round(max*i/3), padL-35, y+3);
+    ctx.fillText(Math.round(max*i/tickN), padL-35, y+3);
   }
 
   if(mode==='line'){
@@ -4230,16 +4247,22 @@ function drawChart(days, mode, hoverIdx){
     }
   }
 
-  // Day labels
-  for(let i=0;i<days;i++){
-    if(days<=7||i%5===0||i===days-1){
-      ctx.fillStyle=mutedColor; ctx.font=fs+'px '+ff; ctx.textAlign='center';
-      // 用日历减法取标签日期（不能用毫秒直减：有夏令时的时区会差一天，且与同函数内的 dayIndexOf 口径不一致）
-      const _ld = new Date(today0); _ld.setDate(_ld.getDate() - (days-1-i));
-      const date = _ld;
-      const label = days<=7 ? date.toLocaleDateString('zh-CN',{weekday:'short'}) : (date.getMonth()+1+'/'+date.getDate());
-      ctx.fillText(label, padL+i*barW+barW/2, H-padB+16);
-    }
+  // Day labels：候选 = 每 5 天 + 最后一天；从右往左按实际文字宽度剔除会重叠的标签。
+  // 30 天视图在窄屏上 i=25 与 i=29 只隔 4 格，旧实现把「12/21」「12/25」叠成一团
+  ctx.fillStyle=mutedColor; ctx.font=fs+'px '+ff; ctx.textAlign='center';
+  const _labelIdxs = [];
+  for(let i=0;i<days;i++){ if(days<=7 || i%5===0 || i===days-1) _labelIdxs.push(i); }
+  let _keepRight = Infinity;   // 已保留的右侧最近一枚标签的左边界（含间距）
+  for(let k=_labelIdxs.length-1;k>=0;k--){
+    const i = _labelIdxs[k];
+    // 用日历减法取标签日期（不能用毫秒直减：有夏令时的时区会差一天，且与同函数内的 dayIndexOf 口径不一致）
+    const _ld = new Date(today0); _ld.setDate(_ld.getDate() - (days-1-i));
+    const label = days<=7 ? _ld.toLocaleDateString('zh-CN',{weekday:'short'}) : (_ld.getMonth()+1+'/'+_ld.getDate());
+    const tw = ctx.measureText(label).width;
+    const x = padL+i*barW+barW/2;
+    if(x + tw/2 + 4 > _keepRight) continue;   // 会压到右侧已保留的标签：跳过（末日标签永远保留）
+    ctx.fillText(label, x, H-padB+16);
+    _keepRight = x - tw/2 - 4;
   }
 
   // 读屏替代：画布本身只有一句摘要，逐日数据放在同一张卡里的隐藏文本中
@@ -4283,6 +4306,20 @@ function drawChart(days, mode, hoverIdx){
 
 // 趋势图悬浮/点击：监听绑在 canvas 上，但 canvas 会被 renderOverview 的 innerHTML 换掉，
 // 所以用 document 上的事件委托 + 命中区换算（只处理 #chartCanvas，开销可忽略）
+/* 画布横坐标 → 日序号（-1 = 不在数据列内）。悬浮与点击共用同一套命中换算；
+   命中区给到整列，手指/鼠标不用精确压在数据点上 */
+function chartIndexAt(canvas, clientX){
+  const g = canvas.__chart; if(!g) return -1;
+  const r = canvas.getBoundingClientRect();
+  if(!r.width) return -1;
+  const x = (clientX - r.left) * (g.W / r.width);
+  let idx = -1;
+  if(x >= g.padL - g.barW/2 && x <= g.W - g.padR + g.barW/2){
+    idx = Math.round((x - g.padL - g.barW/2) / g.barW);
+    if(idx < 0 || idx >= g.days) idx = -1;
+  }
+  return idx;
+}
 let _chartHoverCanvas = null;
 document.addEventListener('pointermove', e => {
   const canvas = e.target && e.target.closest && e.target.closest('#chartCanvas');
@@ -4295,23 +4332,21 @@ document.addEventListener('pointermove', e => {
   }
   _chartHoverCanvas = canvas;
   const g = canvas.__chart; if(!g) return;
-  const r = canvas.getBoundingClientRect();
-  if(!r.width) return;
-  const x = (e.clientX - r.left) * (g.W / r.width);
-  let idx = -1;
-  if(x >= g.padL - g.barW/2 && x <= g.W - g.padR + g.barW/2){
-    idx = Math.round((x - g.padL - g.barW/2) / g.barW);
-    if(idx < 0 || idx >= g.days) idx = -1;
-  }
+  const idx = chartIndexAt(canvas, e.clientX);
   if(idx !== g.hover) drawChart(g.days, g.mode, idx);
 }, {passive:true});
 document.addEventListener('click', e => {
   const canvas = e.target && e.target.closest && e.target.closest('#chartCanvas');
   if(!canvas || !canvas.__chart) return;
-  const g = canvas.__chart, hover = g.hover;
-  if(hover < 0) return;
-  const d = new Date(g.today0); d.setDate(d.getDate()-(g.days-1-hover));
-  toast((d.getMonth()+1)+'月'+d.getDate()+'日 · 刷题 '+g.counts[hover]+' 道');
+  const g = canvas.__chart;
+  /* 触屏一次 tap 只产生 pointerdown/up + click，没有 pointermove：
+     旧实现读 g.hover（永远是 -1）导致 App 里点图表毫无反应，这里改为直接按点击坐标换算 */
+  const idx = chartIndexAt(canvas, e.clientX);
+  if(idx < 0) return;
+  _chartHoverCanvas = canvas;
+  if(g.hover !== idx) drawChart(g.days, g.mode, idx);
+  const d = new Date(g.today0); d.setDate(d.getDate()-(g.days-1-idx));
+  toast((d.getMonth()+1)+'月'+d.getDate()+'日 · 刷题 '+g.counts[idx]+' 道');
 }, {passive:true});
 
 // 窗口尺寸变化后重绘趋势图：原来只在渲染那一刻画一次，旋转屏幕/拖动窗口后画布被 CSS 拉伸变糊
@@ -4408,7 +4443,7 @@ function syncDocs(c, wrap){
   const wantEmpty = DOCS.length === 0;
   if((slot.children.length > 0) !== wantEmpty){
     slot.innerHTML = wantEmpty
-      ? `<div class="empty"><div class="big">${ic('book')}</div>题库还是空的。先导入 JSON / Markdown 题库，或从零新建一篇文档。</div>
+      ? `<div class="empty"><div class="big">${ic('book')}</div>题库还是空的。先导入 JSON / Markdown 题库。</div>
         <div style="text-align:center;margin:0 0 16px"><button type="button" class="btn primary" id="docsImport">${ic('upload')} 导入题库（JSON / Markdown）</button></div>`
       : '';
   }
@@ -4692,7 +4727,8 @@ async function deleteQuestion(docId, qid){
       if(isNativeApp() && typeof navigator.vibrate === 'function'){ try{ navigator.vibrate(8); }catch(_){} }
     }}});
     // 局部更新：只摘掉那一行，不再整页重建（理由见 syncBrowseAfterDelete 的说明）
-    if(!syncBrowseAfterDelete(qid)) renderAll();
+    // 顶部统计条的题目/已看/未学是缓存渲染的，局部路径不走 renderAll，必须显式刷新一次
+    if(!syncBrowseAfterDelete(qid)) renderAll(); else renderStatsBar();
   });
 }
 // 进度落盘节流：翻题/评分每次都整份写 IndexedDB，进度上万条时代价明显；
@@ -5683,7 +5719,7 @@ function renderMemory(c){
       const _ms = computeAllStats();
       // 题库为空（新装 / 清空后）不能说"全部掌握"：那是"复习已完成"的结论，对空库是假结论
       if(!_ms.tq){
-        c.innerHTML = `<div class="flash-empty"><div class="big">${ic('book')}</div><div style="font-size:17px;font-weight:600;color:var(--text);margin-bottom:8px">题库还是空的</div><div style="color:var(--muted)">记忆模式按 FSRS 给题目排期。先导入 JSON / Markdown 题库（或新建文档），再回到这里。</div><div style="margin-top:16px"><button type="button" class="btn primary" id="memImport">${ic('upload')} 导入题库（JSON / Markdown）</button></div></div>`;
+        c.innerHTML = `<div class="flash-empty"><div class="big">${ic('book')}</div><div style="font-size:17px;font-weight:600;color:var(--text);margin-bottom:8px">题库还是空的</div><div style="color:var(--muted)">记忆模式按 FSRS 给题目排期。先导入 JSON / Markdown 题库，再回到这里。</div><div style="margin-top:16px"><button type="button" class="btn primary" id="memImport">${ic('upload')} 导入题库（JSON / Markdown）</button></div></div>`;
         const mi = $('#memImport'); if(mi) mi.onclick = () => openImportPicker();
         return;
       }
@@ -7442,13 +7478,26 @@ function renderSearch(c){
       // 标签也参与匹配（见上方 hitTag），那就得让它可见，否则用户不知道这条为什么被命中
       const tagLine = (Array.isArray(q.tags) && q.tags.length)
         ? `<div class="snip" style="margin-top:4px">${ic('tag')} ${esc(q.tags.join(' · '))}</div>` : '';
-      return `<div class="sr-item">
+      return `<div class="sr-item" role="button" tabindex="0" data-jump="${esc(q.id)}">
         <div class="src">${renderTitle(doc.title)}${docClears(doc.id)?' · 通关 '+docClears(doc.id)+' 次':''}</div>
-        <div class="qt" role="button" tabindex="0" data-jump="${esc(q.id)}">${renderTitle(q.title)}</div>
+        <div class="qt">${renderTitle(q.title)}</div>
         <div class="snip">${esc(snip)}</div>${tagLine}
       </div>`;
     }).join('');
-  c.querySelectorAll('[data-jump]').forEach(el=>el.onclick=()=>{
+  c.querySelectorAll('[data-jump]').forEach(el=>el.onclick=(e)=>{
+    // 整张卡片可点之后，在摘要里拖选文字松手同样会派发 click（detail>0）：
+    // 只有落点确实在被拖选出的选区里才忽略（否则先选字再点另一条结果，第一次点击会被误吞）
+    if(e && e.detail > 0 && window.getSelection){
+      const sel = window.getSelection();
+      if(sel && !sel.isCollapsed && sel.rangeCount && String(sel).trim()){
+        let inSel = false;
+        try{
+          const r = sel.getRangeAt(0);
+          inSel = r.intersectsNode ? r.intersectsNode(e.target) : el.contains(r.commonAncestorContainer);
+        }catch(_){}
+        if(inSel) return;
+      }
+    }
     const qid=el.dataset.jump; const docId = QDOC.get(qid);
     if(docId){ browseFrom=Views.SEARCH; browseLimit = 200; currentDocId=docId; highlightQid=qid; view=Views.BROWSE; renderAll(); }
   });
@@ -7502,9 +7551,25 @@ function syncBreadcrumb(){
   const el = $('#crumb'); if(!el) return;
   let parts = null;
   if(view===Views.SEARCH) parts = [[Views.OVERVIEW,'总览'],['', VIEW_NAMES.search]];
-  else if(view===Views.BROWSE) parts = [[Views.DOCS,'文档'],['', VIEW_NAMES.browse]];
-  else if(view===Views.PRACTICE) parts = [[Views.DOCS,'文档'],['', VIEW_NAMES.practice]];
-  else if(view===Views.MOCK) parts = [[Views.DOCS,'文档'],['', VIEW_NAMES.mock]];
+  else if(view===Views.BROWSE){
+    // 从搜索结果点进来的浏览页父级是「总览 › 搜索结果」（与返回按钮「返回搜索结果」、顶栏高亮的总览一致）；
+    // 从文档列表进来的才是「文档 › 题目浏览」
+    parts = (browseFrom===Views.SEARCH && searchTerm.trim())
+      ? [[Views.OVERVIEW,'总览'],[Views.SEARCH, VIEW_NAMES.search],['', VIEW_NAMES.browse]]
+      : [[Views.DOCS,'文档'],['', VIEW_NAMES.browse]];
+  }
+  else if(view===Views.PRACTICE){
+    // 父级跟 practiceFrom 走：从「拷打 → 八股 → 本地题库」进来的刷题/八股属于拷打页，不是文档页
+    const from = practiceFrom || Views.DOCS;
+    parts = from===Views.GRILL ? [[Views.GRILL,'拷打'],['', VIEW_NAMES.practice]]
+          : from===Views.BROWSE ? [[Views.DOCS,'文档'],[Views.BROWSE, VIEW_NAMES.browse],['', VIEW_NAMES.practice]]
+          : [[Views.DOCS,'文档'],['', VIEW_NAMES.practice]];
+  }
+  else if(view===Views.MOCK){
+    const from = practiceFrom || Views.DOCS;
+    parts = from===Views.GRILL ? [[Views.GRILL,'拷打'],['', VIEW_NAMES.mock]]
+          : [[Views.DOCS,'文档'],['', VIEW_NAMES.mock]];
+  }
   if(!parts){ if(!el.hidden){ el.hidden = true; el.textContent = ''; } return; }
   el.hidden = false; el.textContent = '';
   parts.forEach((p, i) => {
@@ -8920,14 +8985,16 @@ $('#fileInput').onchange = async e => {
   const ok = await checkStorageLimit(totalSize);
   if(!ok){ $('#fileInput').value=''; return; }
   // 逐个导入
-  let imported=0, failed=0; const failedNames=[];
+  let imported=0, failed=0, jsonOk=0; const failedNames=[];
   for(const file of files){
     try{
       const text = await readFileText(file);
       const looksJson = /^\s*[[{]/.test(text);
       const isMd = /\.(md|markdown|txt)$/i.test(file.name) || (!looksJson && /\n#{1,6}\s+/.test(text));
+      const isJson = !isMd;
       if(isMd) importMarkdownDoc(text, file.name);
       else await importJsonDocs(text);   // 它现在是 async：不 await 会把内部异常变成未处理的 rejection
+      if(isJson) jsonOk++;
       imported++;
     }catch(err){
       // 原先只 failed++ 就吞掉了：用户看到"0 个成功"却不知道是哪个文件、为什么失败
@@ -8939,7 +9006,11 @@ $('#fileInput').onchange = async e => {
   renderAll();
   updateStorageUsage();   // 刚写入一大批数据：用量显示必须当场刷新，否则还是导入前的旧值
   const failInfo = failed ? `，${failed} 个失败（${failedNames.slice(0,3).join('、')}${failedNames.length>3?'…':''}）` : '';
-  toast(`导入完成：${imported} 个文件成功${failInfo}，共 ${totalQuestions()} 题`);
+  // 单文件 JSON 成功导入时，importJsonDocs 已经给出了详细的「新增/更新/跳过 + 版本说明」提示：
+  // 再补一条汇总会变成两条内容重叠的提示同屏叠放（新提示栈不再互相擦掉），所以这里跳过
+  if(!(imported === 1 && !failed && jsonOk === 1)){
+    toast(`导入完成：${imported} 个文件成功${failInfo}，共 ${totalQuestions()} 题`);
+  }
 };
 
 // 原型相关的危险键：JSON.parse('{"__proto__":{}}') 里的 "__proto__" 是 own property，Object.keys 会枚举到它，
@@ -11905,7 +11976,7 @@ document.addEventListener('click', (e) => {
 });
 </script>
 <script>
-const SW_VERSION = '173';   // ⚠️ 必须与 sw.js 里的 CACHE 版本号（learn-vNN）同步递增，否则离线缓存不会刷新（sync-www.js 已加校验）。图标等预缓存资源变更时也必须递增
+const SW_VERSION = '176';   // ⚠️ 必须与 sw.js 里的 CACHE 版本号（learn-vNN）同步递增，否则离线缓存不会刷新（sync-www.js 已加校验）。图标等预缓存资源变更时也必须递增
 /* 原生壳里不注册 Service Worker：资源本来就随 APK 一起打包，SW 只会多一层启动开销与"缓存住旧资源"的风险；
    而且网页版那句「有新版本可用，是否立即刷新？」在 App 里含义错位 —— 装一次新版 APK（sw.js 变了）就弹一次。
    老版本已经在原生壳里注册过：光"不再注册"不够 —— 那个 SW 仍会接管页面继续发旧缓存，这里一并注销并清缓存。

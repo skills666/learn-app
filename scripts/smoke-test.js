@@ -1827,6 +1827,42 @@ console.log('\n[关键实现点静态断言]');
    ok(/float grad = fbm4\(p \* 2\.4 \+ uLight/.test(html)
       && /center \+ bend \+ drift/.test(html),
       '极光改为有曲率会汇聚的帘幕，uLight 不再只是声明不读取');
+   // —— 体验回归修复的门禁 ——
+   ok(/function chartIndexAt\(/.test(html)
+      && !/const g = canvas\.__chart, hover = g\.hover;/.test(html)
+      && /const idx = chartIndexAt\(canvas, e\.clientX\)/.test(html)
+      && /const tickN = max <= 3 \? max : 3;/.test(html)
+      && /if\(x \+ tw\/2 \+ 4 > _keepRight\) continue;/.test(html),
+      '趋势图：触屏 tap 按坐标取日（不再依赖只在鼠标移动时更新的 hover）；纵轴刻度不重复、日期标签不挤叠');
+   ok(/if\(!syncBrowseAfterDelete\(qid\)\) renderAll\(\); else renderStatsBar\(\);/.test(html),
+      '浏览页删题走局部更新时也刷新顶部统计条（否则题目/未学计数停在旧值）');
+   ok(/from===Views\.GRILL \? \[\[Views\.GRILL,'拷打'\],\['', VIEW_NAMES\.practice\]\]/.test(html)
+      && /browseFrom===Views\.SEARCH && searchTerm\.trim\(\)/.test(html),
+      '面包屑父级跟实际入口走（拷打→八股/刷题、搜索→题目浏览），不再一律写「文档」');
+   ok(/<div class="sr-item" role="button" tabindex="0" data-jump=/.test(html)
+      && !/<div class="qt" role="button" tabindex="0" data-jump=/.test(html)
+      && /inSel = r\.intersectsNode \? r\.intersectsNode\(e\.target\)/.test(html),
+      '搜索结果整张卡片可点（此前只有标题文字响应，点摘要/空白无反应）；拖选摘要文字松手不误跳转');
+   ok(!/从零新建一篇文档|（或新建文档）/.test(html),
+      '空状态不再宣传并不存在的「从零新建文档」入口');
+   ok(/document\.documentElement\.classList\.toggle\('reduce-motion', on\)/.test(html),
+      'invalidateReduceMotion 按系统实际偏好同步 class（旧实现无条件 remove）');
+   ok(/if\(!\(imported === 1 && !failed && jsonOk === 1\)\)\{/.test(html),
+      '单文件 JSON 导入不再同时弹两条内容重叠的成功提示');
+   ok(/const TOAST_ACTION_MS = 6000;/.test(html)
+      && /if\(window\.matchMedia && window\.matchMedia\('\(hover:hover\)'\)\.matches\)\{\s*\n\s*el\.addEventListener\('pointerenter'/.test(html)
+      && !/触屏没有 pointerenter/.test(html),
+      '提示条：悬停暂停只在可悬停设备启用（触屏 tap 也会触发 pointerenter/leave，不能把长提示压成 1.2s）；撤销类提示留 6s');
+   const manifestSrc = fs.readFileSync(path.join(ROOT, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
+   ok(/android\.permission\.VIBRATE/.test(manifestSrc),
+      'AndroidManifest 声明 VIBRATE：WebView 的 navigator.vibrate 需要它，缺了触觉回执静默失效');
+   // 原生主题背景必须写 windowBackground，而不是 android:background（后者会成为所有原生 View 的默认背景，
+   // 长按选字时把系统的选区工具条刷成一大片近黑矩形 —— 用户实测的「选中文字一大片黑框框」）
+   const stylesSrc = fs.readFileSync(path.join(ROOT, 'android/app/src/main/res/values/styles.xml'), 'utf8');
+   ok(/<item name="android:windowBackground">@color\/startupWindowBg<\/item>/.test(stylesSrc)
+      && /<item name="android:background">@null<\/item>/.test(stylesSrc)
+      && !/<item name="android:background">@color/.test(stylesSrc),
+      'AppTheme.NoActionBar 用 android:windowBackground 设窗口底色，android:background 保持 @null（防系统选区工具条被刷成黑块）');
 }
 
 console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败');
