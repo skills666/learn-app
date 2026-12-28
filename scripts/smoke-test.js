@@ -1755,9 +1755,17 @@ console.log('\n[关键实现点静态断言]');
       && /if\(Store\.writeFault && Store\.writeFault\(\)\) Store\.freeze\(\);/.test(html),
       '导入落盘等完并检查失败（半更新保护），两个调用点都 await');
    // 返回键不得直接丢掉正在编辑的内容（这两个弹窗刻意不支持点遮罩关闭）
-   ok(/if\(top\.id === 'addModal' \|\| top\.id === 'editModal'\)\{/.test(html)
+   ok(/if\(top\.id === 'addModal' \|\| top\.id === 'editModal' \|\| top\.id === 'addDocModal'\)\{/.test(html)
       && /confirmDialog\('关闭后会丢失正在编辑的内容，确定关闭吗？'\)/.test(html),
-      'Android 返回键对「添加/编辑题目」先确认，不再直接关掉丢草稿');
+      'Android 返回键对「添加/编辑题目 / 添加文档」先确认，不再直接关掉丢草稿');
+   // 原生壳专属：分享取消不能落回无效的浏览器下载后谎报已导出；后台立即落盘；刷题完成页返回键、文件选择器挂 DOM
+   ok(/if\(\/cancel\/i\.test\(String\(\(e && e\.message\) \|\| e\)\)\) throw e;/.test(html)
+      && /if\(canceled\)\{ toast\('已取消导出', \{ type: 'info' \}\); return false; \}/.test(html)
+      && /isNativeApp\(\) \? '导出失败：文件没有保存成功，请再试一次。'/.test(html)
+      && /if\(view === Views\.PRACTICE && practice\.done\)\{ const bd = \$\('#backDocs'\); if\(bd\)\{ bd\.click\(\); return true; \} \}/.test(html)
+      && /app\.addListener\('appStateChange'/.test(html)
+      && /document\.body\.appendChild\(input\);\s*\n\s*input\.click\(\);/.test(html),
+      '原生导出：分享取消提示「已取消导出」不再落回无效浏览器下载谎报成功；切后台立即 flush；刷题完成页返回键回文档；背景图 input 先挂 DOM 再点');
    // 导出提示必须等真实结果：五个导出点都走 exportWithToast，downloadBlob 不再被直接调用
    ok(/async function exportWithToast\(blob, filename, okMsg, binary\)\{/.test(html)
       && (html.match(/downloadBlob\(/g) || []).length === 2

@@ -3693,17 +3693,25 @@ function downloadBlob(blob, filename, binary){
   // xlsx 等二进制必须 base64，否则 blob.text() 会把 zip 字节当文本重写成乱码文件。
   if(FS && SH && blob && typeof blob.text === 'function'){
     return (async () => {
+      let saved = null;
       try{
-        const saved = binary
+        saved = binary
           ? await FS.writeFile({ path: filename, data: await blobToBase64(blob), directory: 'CACHE', encoding: 'base64' })
           : await FS.writeFile({ path: filename, data: await blob.text(), directory: 'CACHE', encoding: 'utf8' });
+      }catch(e){ warnSilent('原生导出写文件失败', e); return false; }
+      try{
         // files[] 由 Share 插件经 FileProvider 转成 content:// 再分享，
         // authority 与 AndroidManifest 里那个 ${applicationId}.fileprovider 一致，
         // file_paths.xml 已含 cache-path，缓存目录里的文件可直接被分享
         await SH.share({ title: filename, files: [saved.uri], dialogTitle: '导出「' + filename + '」' });
         return true;
-      }catch(e){ warnSilent('原生导出失败，回退浏览器下载', e); }
-      return saveViaBrowser(blob, filename);   // 兜底：至少让网页那套逻辑再试一次，不静默
+      }catch(e){
+        // 用户取消分享面板时插件 reject('Share canceled')：必须如实上抛给 exportWithToast 提示「已取消导出」，
+        // 不能落回 saveViaBrowser —— App 内 WebView 不支持 a[download]，那条路恒返回 true，会谎报「已导出」。
+        if(/cancel/i.test(String((e && e.message) || e))) throw e;
+        warnSilent('原生分享失败', e);
+        return false;
+      }
     })();
   }
   return saveViaBrowser(blob, filename);
@@ -3720,15 +3728,23 @@ function saveViaBrowser(blob, filename){
   return true;
 }
 /* 统一的「导出 + 提示」出口：downloadBlob 在原生壳里是异步的（写缓存目录 → 拉起分享面板），
-   写盘失败或分享被取消时它会返回 false —— 而此前四个导出点都是「不等结果就 toast 已导出」，
-   用户看到成功提示、磁盘上却没有文件。成功才提示；失败明确说没保存，并给一条可走的路。
+   写盘失败或分享失败时返回 false、用户取消分享时抛错（由这里识别后提示「已取消导出」）——
+   而此前各导出点都是「不等结果就 toast 已导出」，用户看到成功提示、磁盘上却没有文件。
+   成功才提示；失败明确说没保存，并给一条可走的路。
    （Web 端 saveViaBrowser 无法探测失败，恒返回 true —— 那条路径本来就是「点了就有下载」。） */
 async function exportWithToast(blob, filename, okMsg, binary){
-  let ok = false;
-  try{ ok = await downloadBlob(blob, filename, binary); }catch(e){ warnSilent('导出失败：' + filename, e); }
-  if(ok) toast(okMsg);
-  else toast('导出失败：' + filename + ' 没有保存成功。可改用浏览器打开后重试。');
-  return ok;
+  let ok = false, canceled = false;
+  try{ ok = await downloadBlob(blob, filename, binary); }
+  catch(e){
+    canceled = /cancel/i.test(String((e && e.message) || e));
+    if(!canceled) warnSilent('导出失败：' + filename, e);
+  }
+  if(ok === true){ toast(okMsg); return true; }
+  if(canceled){ toast('已取消导出', { type: 'info' }); return false; }
+  toast(isNativeApp() ? '导出失败：文件没有保存成功，请再试一次。'
+                      : '导出失败：' + filename + ' 没有保存成功。可改用浏览器打开后重试。',
+        { type: 'error' });
+  return false;
 }
 /* ---------- 安卓返回键：分层回退 ----------
    此前完全没有接管返回键（也没装 @capacitor/app），系统默认行为就是 finish()：
@@ -3746,10 +3762,10 @@ function consumeBackPress(){
   const modals = [$('#addModal'), $('#editModal'), $('#addDocModal'), $('#dataModal'), $('#warReportModal')].filter(el => el && el.classList.contains('show'));
   if(modals.length){
     const top = modals[modals.length-1];
-    // 添加/编辑题目弹窗里有「正在写的内容」，而硬件返回键是反射性动作（手机上还没有 Esc 可替代）：
-    // 直接关掉等于丢草稿 —— 这两个弹窗**刻意不支持点遮罩关闭**正是为了防这个误触，返回键不该把它推翻。
+    // 添加/编辑题目与新建文档弹窗里有「正在写的内容」，而硬件返回键是反射性动作（手机上还没有 Esc 可替代）：
+    // 直接关掉等于丢草稿 —— 这些弹窗刻意不支持点遮罩关闭正是为了防这个误触，返回键不该把它推翻。
     // dataModal / warReportModal 没有待保存内容，仍直接关。
-    if(top.id === 'addModal' || top.id === 'editModal'){
+    if(top.id === 'addModal' || top.id === 'editModal' || top.id === 'addDocModal'){
       // 先返回 true 消费掉这次返回（否则会触发「再按一次退出」），再异步问一次
       confirmDialog('关闭后会丢失正在编辑的内容，确定关闭吗？').then(ok => { if(ok) hideModal(top); });
       return true;
@@ -3761,6 +3777,9 @@ function consumeBackPress(){
   // 2b) 热力图日详情气泡：动态 append 的临时浮层（点空白处即关）。返回键只关它，
   //     否则会在"正弹着某天明细"的状态下直接离开进度页 —— 看起来像返回键失灵跳了一级
   if(_hmPop){ hideHmDetail(); return true; }
+  // 2c) 刷题完成页没有 #practiceBack（只有「返回文档 / 再刷一次」）：返回键等价于「返回文档」，
+  //     不能落到下面的双击退出（用户刚刷完一关，按返回是回列表而不是退出 App）
+  if(view === Views.PRACTICE && practice.done){ const bd = $('#backDocs'); if(bd){ bd.click(); return true; } }
   // 3) 带返回按钮的子页面：直接点它自己那个按钮 —— 目标页与副作用（practice.done / browseLimit …）
   //    与用户手点完全一致，不另立一套"返回键规则"
   const backSel = BACK_BTN_BY_VIEW[view];
@@ -3790,9 +3809,20 @@ function consumeBackPress(){
         return;
       }
       lastAt = now;
-      toast('再按一次返回键退出');
+      toast('再按一次返回键退出', { type: 'info' });
     });
   }catch(e){ warnSilent('注册返回键监听失败', e); }
+  // 切后台（Home / 最近任务）也立即落盘一次：Android 上不能保证 visibilitychange/pagehide 一定先于进程被回收，
+  // 而进度、战报、AI 配置、面试草稿各自有 600ms 防抖 —— 刚评完分就按 Home 时最后一笔不能只留在内存里
+  try{
+    if(typeof app.addListener === 'function'){
+      app.addListener('appStateChange', (st) => {
+        if(st && st.isActive === false){
+          flushProgressWrite(); flushWarLogWrite(); flushAiCfgSave(); saveGrillDraft(true);
+        }
+      });
+    }
+  }catch(_){}
 })();
 // 降级路径上"预期会失败"的异常统一走这里：既不打扰用户，也不把问题彻底吞掉
 function warnSilent(tag, e){
@@ -9160,11 +9190,17 @@ const uploadBgBtn = document.getElementById('uploadBgBtn');
 if(uploadBgBtn){
   uploadBgBtn.addEventListener('click', function(e){
     e.stopPropagation();
+    // 清掉上一次可能残留的隐藏 input（取消选择器时 cancel 事件在老内核上不一定派发）
+    document.querySelectorAll('input[data-bg-pick]').forEach(function(n){ try{ n.remove(); }catch(_){ } });
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
+    input.dataset.bgPick = '1';
+    input.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none';
     input.addEventListener('change', function(){
       const file = input.files[0];
+      // 选完即从 DOM 摘除（File 对象仍可读）；取消面板走下面的 cancel 事件
+      setTimeout(function(){ try{ input.remove(); }catch(_){} }, 0);
       if(!file) return;
       if(file.size > 50 * 1024 * 1024){ toast('图片不能超过 50MB'); return; }
       // 入库成功：持久化配色/标签并刷新卡片（配色放在成功后写，入库失败不残留错配色）
@@ -9229,6 +9265,9 @@ if(uploadBgBtn){
         img.src = objUrl;
       }
     });
+    // 部分 Android WebView 上对未挂进文档的 input 调 click() 不会拉起系统文件选择器：先挂到 body 再点
+    input.addEventListener('cancel', function(){ try{ input.remove(); }catch(_){} });
+    document.body.appendChild(input);
     input.click();
   });
 }
@@ -13004,7 +13043,7 @@ document.addEventListener('click', (e) => {
 });
 </script>
 <script>
-const SW_VERSION = '185';   // ⚠️ 必须与 sw.js 里的 CACHE 版本号（learn-vNN）同步递增，否则离线缓存不会刷新（sync-www.js 已加校验）。图标等预缓存资源变更时也必须递增
+const SW_VERSION = '186';   // ⚠️ 必须与 sw.js 里的 CACHE 版本号（learn-vNN）同步递增，否则离线缓存不会刷新（sync-www.js 已加校验）。图标等预缓存资源变更时也必须递增
 /* 原生壳里不注册 Service Worker：资源本来就随 APK 一起打包，SW 只会多一层启动开销与"缓存住旧资源"的风险；
    而且网页版那句「有新版本可用，是否立即刷新？」在 App 里含义错位 —— 装一次新版 APK（sw.js 变了）就弹一次。
    老版本已经在原生壳里注册过：光"不再注册"不够 —— 那个 SW 仍会接管页面继续发旧缓存，这里一并注销并清缓存。

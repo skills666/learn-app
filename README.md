@@ -81,7 +81,7 @@ App 端只装了三个官方插件（`@capacitor/app`、`@capacitor/filesystem`�
 
 Android 侧还有几条与 Web 无关、但桌面端很容易忽略的设置：
 
-- **沉浸式系统栏**（真 edge-to-edge）：`MainActivity` 里 `EdgeToEdge.enable(this, SystemBarStyle.dark(...))`，
+- **沉浸式系统栏**（真 edge-to-edge）：`MainActivity` 里 `EdgeToEdge.enable(this, SystemBarStyle.auto(...))`，
   `capacitor.config.json` 里 `android.adjustMarginsForEdgeToEdge: "disable"` —— WebView 铺满整屏
   （含状态栏/导航栏区域），系统栏不再是"外部黑边"：边上的颜色就是页面自己画出来的背景，
   滚动内容从它下面滑过。启动期图标跟随系统深浅（与 `styles.xml` 的 `startupWindowBg` 配套），
