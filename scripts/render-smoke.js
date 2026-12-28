@@ -233,6 +233,9 @@ globalThis.__T = {
   hmRefresh: () => { invalidateMemQueue(); },
   setRevLog: a => { REVLOG = a; },
   startPractice: scope => startPractice(scope),
+  practiceOrder: () => practice.order.slice(),
+  markPracticed: qid => markPracticed(qid),
+  progressOf: qid => PROGRESS[qid],
   startMock: () => startMock(),
   setMockCfg: c => { Object.assign(mock.cfg, c); },
   // 战报按「日期键」构建（入口是热力图上任意一天），所以由用例把当天的键传进来
@@ -314,7 +317,7 @@ console.log('\n[有数据 · 各页面渲染]');
   T.setProgress({
     q1: { seen: true, mastered: true, lastPracticed: now - 2 * DAY, srNext: now - DAY, interval: 6, fsrs: { d: 5, s: 6, last: now - 2 * DAY, reps: 3, lapses: 0 } },
     q2: { seen: true, lastPracticed: now - 9 * DAY, srNext: now + DAY, interval: 3, fsrs: { d: 6, s: 3, last: now - 9 * DAY, reps: 2, lapses: 0 } },
-    q3: { practiced: true, lastPracticed: now - 3 * DAY },
+    q3: { practiced: true, lastPracticeAt: now - 3 * DAY },
   });
   const yk = (() => { const t = new Date(now); const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1); const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); })();
   // 昨天的战报：本机 14 次 + 另一台设备 3 次（按「设备」分层）——
@@ -327,7 +330,19 @@ console.log('\n[有数据 · 各页面渲染]');
   T.setHot([{ qid: 'q2', addedAt: now }]);
 
   const stats = call('computeAllStats', () => T.stats()).v || {};
-  ok(stats.tq === 3 && stats.ts === 3, '统计口径：3 题已看', JSON.stringify({ tq: stats.tq, ts: stats.ts }));
+  ok(stats.tq === 3 && stats.ts === 2 && stats.fresh === 1,
+     '统计口径：只审过的题不计入已看，仍算未学（3 题 = 2 题已看 + 1 题未学）',
+     JSON.stringify({ tq: stats.tq, ts: stats.ts, fresh: stats.fresh }));
+  // 文档页刷题 = 审题/校对：只写校对记录，不改学习字段与统计
+  const q2Before = Object.assign({}, T.progressOf('q2'));
+  call('markPracticed', () => T.markPracticed('q2'));
+  const q2After = T.progressOf('q2');
+  const statsAfterPrac = call('computeAllStats', () => T.stats()).v || {};
+  ok(q2After.practiced === true && q2After.lastPracticeAt > 0
+     && q2After.lastPracticed === q2Before.lastPracticed && q2After.seen === q2Before.seen && q2After.mastered === q2Before.mastered
+     && statsAfterPrac.ts === stats.ts && statsAfterPrac.todayDone === stats.todayDone && statsAfterPrac.fresh === stats.fresh,
+     '文档页刷题只写 practiced/lastPracticeAt：不改 lastPracticed/seen/mastered，也不改学习统计',
+     JSON.stringify({ q2After, statsAfterPrac }));
 
   render(T.views.OVERVIEW, '总览');
   render(T.views.DOCS, '文档');
@@ -363,6 +378,8 @@ console.log('\n[有数据 · 各页面渲染]');
   ok(hBrowse.indexOf('data-qid') !== -1, '浏览页渲染出题目卡片');
 
   call('startPractice', () => T.startPractice('d1'));
+  ok(T.practiceOrder().join(',') === 'q1,q2',
+     '文档页审题按原顺序包含已掌握题（q1 已掌握但不跳过、不按新题重排）', T.practiceOrder().join(','));
   const hPrac = render(T.views.PRACTICE, '刷题');
   ok(hPrac.indexOf('pcard') !== -1 || hPrac.indexOf('done-card') !== -1, '刷题页渲染正常');
 
@@ -401,8 +418,8 @@ console.log('\n[有数据 · 各页面渲染]');
 
 console.log('\n[主题集：逐套真切一遍并画出首帧]');
 {
-  const kept = ['sunset', 'particle', 'paper', 'night', 'songxing',
-    'aurora', 'ripple', 'ziliang', 'zirong', 'nord', 'gruvbox'];
+  const kept = ['sunset', 'particle', 'paper', 'night',
+    'aurora', 'ziliang', 'zirong', 'nord', 'gruvbox', 'weather'];
   kept.forEach(id => {
     const before = drawCalls.n;
     const r = call('applyTheme(' + id + ')', () => T.appliesTheme(id)).v;
@@ -413,7 +430,7 @@ console.log('\n[主题集：逐套真切一遍并画出首帧]');
   });
   // 已下线的历史 id：老存档里存的就是它们，别名必须把偏好落到保留的主题上
   const legacy = ['midnight', 'gold', 'shuangren', 'dracula', 'everforest', 'void', 'frappe',
-    'macchiato', 'rosepine', 'rosepineMoon', 'rosepineDawn', 'onedark', 'github'];
+    'macchiato', 'rosepine', 'rosepineMoon', 'rosepineDawn', 'onedark', 'github', 'songxing', 'ripple'];
   const bad = legacy.filter(id => {
     const t = call('aliasOf(' + id + ')', () => T.aliasOf(id)).v;
     return !t || kept.includes(t) === false || !call('hasTheme(' + t + ')', () => T.hasTheme(t)).v;

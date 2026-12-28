@@ -120,7 +120,7 @@ function extractConst(name){
 }
 
 /* ---------- 组装沙箱：被依赖的调度/存储函数用替身，只测目标函数自身逻辑 ---------- */
-const funcs = ['esc', 'ic', 'sq', 'renderTitle', 'stripMarkdown', 'mdToPlain', 'parseMarkdownToDoc', 'renderAnswer', 'csvCell', 'xlsxXmlEscape', 'xlsxColName', 'crc32', 'zipStore', 'buildXlsxBytes', 'buildXlsxBlob', 'buildQuestionBankRows', 'estimateYears', 'fsrsFromRate', 'applySm2Grade', 'dayKeyOf', 'dayIndexOf', 'normalizeDocs', 'warLogAdd', 'warLogUndo', 'warDevId', 'warDayMap', 'warLocalBucket', 'warDayAgg', 'warLogTrim', 'warLogMerge', 'revLogUndo', 'feedHotFromMemory', 'hotLiveQueue', 'buildMemoryQueue', 'undoMemoryGrade', 'skipMemoryQuestion', 'fsrsClamp', 'fsrsStateOf', 'fsrsRetrievability', 'retrievabilityOf', 'memRHtml', 'memOverdueTone', 'buildAnalyticsData', 'buildForecastHtml', 'levelOf', 'lvRank', 'buildLvBarHtml', 'invalidateMemQueue', 'bumpLvCounts', 'computeLvCounts', 'effectiveNextOf', 'overdueOf', 'pruneHot', 'pruneOrphanProgress', 'hmCivil', 'hmDayKey', 'warPrevKey', 'buildWarReport', 'warEntryKey', 'hmDayCounts', 'hmDayNo', 'warDayAge', 'warFoldBucket', 'warDayMidnight'];
+const funcs = ['esc', 'ic', 'sq', 'renderTitle', 'stripMarkdown', 'mdToPlain', 'parseMarkdownToDoc', 'renderAnswer', 'csvCell', 'xlsxXmlEscape', 'xlsxColName', 'crc32', 'zipStore', 'buildXlsxBytes', 'buildXlsxBlob', 'buildQuestionBankRows', 'estimateYears', 'fsrsFromRate', 'applySm2Grade', 'dayKeyOf', 'dayIndexOf', 'normalizeDocs', 'warLogAdd', 'warLogUndo', 'warDevId', 'warDayMap', 'warLocalBucket', 'warDayAgg', 'warLogTrim', 'warLogMerge', 'revLogUndo', 'feedHotFromMemory', 'hotLiveQueue', 'buildMemoryQueue', 'undoMemoryGrade', 'skipMemoryQuestion', 'fsrsClamp', 'fsrsStateOf', 'fsrsRetrievability', 'retrievabilityOf', 'memRHtml', 'memOverdueTone', 'buildAnalyticsData', 'buildForecastHtml', 'levelOf', 'lvRank', 'buildLvBarHtml', 'invalidateMemQueue', 'bumpLvCounts', 'computeLvCounts', 'effectiveNextOf', 'overdueOf', 'pruneHot', 'pruneOrphanProgress', 'hmCivil', 'hmDayKey', 'warPrevKey', 'buildWarReport', 'warEntryKey', 'hmDayCounts', 'hmDayNo', 'warDayAge', 'warFoldBucket', 'warDayMidnight', 'mergeProgressByRecency'];
 const parts = funcs.map(n => {
   const f = extractFunction(n);
   if (!f) throw new Error('提取函数失败（可能已改名）：' + n);
@@ -207,7 +207,7 @@ ${rThConsts}
 ${lvConsts}
 ${iconPathsConst}
 ${parts.join('\n')}
-({ esc, renderTitle, stripMarkdown, mdToPlain, parseMarkdownToDoc, renderAnswer, csvCell, xlsxXmlEscape, xlsxColName, crc32, zipStore, buildXlsxBytes, buildXlsxBlob, buildQuestionBankRows, estimateYears, fsrsFromRate, applySm2Grade, dayKeyOf, dayIndexOf, normalizeDocs, warLogAdd, warLogUndo, warDevId, warDayAgg, warLogMerge, revLogUndo, Rate, RATE_META, MASTERED_MIN_DAYS, levelOf, lvRank, LV_S_TH, buildLvBarHtml, invalidateMemQueue, bumpLvCounts, computeLvCounts, feedHotFromMemory, hotLiveQueue, buildMemoryQueue, undoMemoryGrade, skipMemoryQuestion, retrievabilityOf, R_GOOD_TH, R_WARN_TH, FSRS_MAX_INTERVAL, memRHtml, memOverdueTone, buildAnalyticsData, buildForecastHtml, getProgress: () => PROGRESS, getHot: () => HOT, getWarLog: () => WARLOG, getRevLog: () => REVLOG, getMemory: () => memory, getDocs: () => DOCS, setDocs: d => { DOCS = d; }, getLvCache: () => _lvCountsCache, getLS: () => LS, hmDayKey, warPrevKey, buildWarReport, warEntryKey, hmDayCounts, hmDayNo, warLogTrim });
+({ esc, renderTitle, stripMarkdown, mdToPlain, parseMarkdownToDoc, renderAnswer, csvCell, xlsxXmlEscape, xlsxColName, crc32, zipStore, buildXlsxBytes, buildXlsxBlob, buildQuestionBankRows, estimateYears, fsrsFromRate, applySm2Grade, dayKeyOf, dayIndexOf, normalizeDocs, warLogAdd, warLogUndo, warDevId, warDayAgg, warLogMerge, revLogUndo, Rate, RATE_META, MASTERED_MIN_DAYS, levelOf, lvRank, LV_S_TH, buildLvBarHtml, invalidateMemQueue, bumpLvCounts, computeLvCounts, feedHotFromMemory, hotLiveQueue, buildMemoryQueue, undoMemoryGrade, skipMemoryQuestion, retrievabilityOf, R_GOOD_TH, R_WARN_TH, FSRS_MAX_INTERVAL, memRHtml, memOverdueTone, buildAnalyticsData, buildForecastHtml, getProgress: () => PROGRESS, getHot: () => HOT, getWarLog: () => WARLOG, getRevLog: () => REVLOG, getMemory: () => memory, getDocs: () => DOCS, setDocs: d => { DOCS = d; }, getLvCache: () => _lvCountsCache, getLS: () => LS, hmDayKey, warPrevKey, buildWarReport, warEntryKey, hmDayCounts, hmDayNo, warLogTrim, mergeProgressByRecency });
 `;
 const api = vm.runInContext(harness, vm.createContext({ TextEncoder, Blob }), { filename: 'extracted.js' });
 
@@ -516,6 +516,27 @@ console.log('\n[打卡墙 · 两级保留 / 折叠后仍供得出数 / 只增不
   api.invalidateMemQueue(); Object.keys(W).forEach(k => delete W[k]);
 }
 
+console.log('\n[进度合并 · 校对记录与学习记录分开保留]');
+{
+  const DAY = 86400000, NOW = Date.now();
+  const local = { q1: { seen: true, lastPracticed: NOW - 10 * DAY, srNext: NOW - 10 * DAY,
+    fsrs: { d: 5, s: 2, last: NOW - 10 * DAY, reps: 1, lapses: 0 },
+    practiced: true, lastPracticeAt: NOW - 2 * DAY } };
+  const incoming = { q1: { seen: true, lastPracticed: NOW - DAY, srNext: NOW + DAY,
+    fsrs: { d: 5, s: 4, last: NOW - DAY, reps: 2, lapses: 0 } } };
+  const m1 = api.mergeProgressByRecency(local, incoming);
+  ok(m1.q1.lastPracticed === NOW - DAY && m1.q1.fsrs.s === 4,
+     '学习状态仍按 lastPracticed 取较新一侧（原合并语义不变）', JSON.stringify(m1.q1));
+  ok(m1.q1.practiced === true && m1.q1.lastPracticeAt === NOW - 2 * DAY,
+     '较新的学习记录不会盖掉另一侧的校对记录（practiced / lastPracticeAt 取并集与较新时间）', JSON.stringify(m1.q1));
+  const m2 = api.mergeProgressByRecency(
+    { q2: { seen: true, lastPracticed: NOW - DAY, fsrs: { d: 5, s: 4, last: NOW - DAY, reps: 2, lapses: 0 } } },
+    { q2: { lastPracticed: NOW - 20 * DAY, fsrs: { d: 5, s: 1, last: NOW - 20 * DAY, reps: 1, lapses: 0 },
+      practiced: true, lastPracticeAt: NOW - 3 * DAY } });
+  ok(m2.q2.fsrs.s === 4 && m2.q2.practiced === true && m2.q2.lastPracticeAt === NOW - 3 * DAY,
+     '旧设备只审过题也能并入校对记录（不把它更旧的学习状态拖回本机）', JSON.stringify(m2.q2));
+}
+
 console.log('\n[可提取性 R · DSR 的第三个量上了界面]');
 {
   const DAY = 86400000, NOW = Date.now();
@@ -535,6 +556,11 @@ console.log('\n[可提取性 R · DSR 的第三个量上了界面]');
   const legacy = api.retrievabilityOf({ interval: 1, srNext: NOW - 15 * DAY, srLevel: 2, lastPracticed: NOW - 15 * DAY }, NOW);
   ok(legacy !== null && Math.abs(pct(legacy) - 47) <= 1, '只有旧 SM-2 字段的老记录：按 interval 换算 S=1 → R≈47%', legacy === null ? 'null' : pct(legacy) + '%');
   ok(api.retrievabilityOf({ seen: true, lastPracticed: NOW }, NOW) === null, '只看过没评过分 → null（界面显示占位）');
+  // lastPracticed 被八股自评/旧版刷题翻新后不能盖过 fsrs.last，否则 R 被拉到接近 100%
+  const staleFsrs = { lastPracticed: NOW, fsrs: { d: 5, s: 1, last: NOW - 15 * DAY, reps: 3, lapses: 0 } };
+  const rStale = api.retrievabilityOf(staleFsrs, NOW);
+  ok(rStale !== null && Math.abs(pct(rStale) - 47) <= 1,
+     'lastPracticed 较新时 R 仍以 fsrs.last 为准（不被自评/刷题时间刷新到 ~100%）', rStale === null ? 'null' : pct(rStale) + '%');
   // 脏数据兜底：有排期字段却没有任何练习时间 —— fsrsStateOf 会把 st.last 兜成 now，
   // 不单独卡住就会报出 R=100%（谎报已会），这正是 specs 里「从未学过的题不谎报」要防的
   ok(api.retrievabilityOf({ interval: 8, srNext: 1, srLevel: 2 }, NOW) === null, '缺练习时间的脏数据 → null，绝不谎报 100%');
@@ -1404,8 +1430,8 @@ console.log('\n[关键实现点静态断言]');
       '主题浮层在宽屏按按钮实测位置对齐（且对 ≤768 直接返回，移动端交给原有 CSS）');
    // 主题集：每套一个独立机制（"同一片星尘换 11 次配色"那类同族换色已清）
    const canvasIds = [...html.matchAll(/\r?\n  '?([a-zA-Z][\w-]*)'?: \{\r?\n    group:'canvas'/g)].map(m => m[1]);
-   const THEME_ROSTER = ['sunset','particle','paper','night','songxing',
-     'aurora','ripple','ziliang','zirong','nord','gruvbox'];
+   const THEME_ROSTER = ['sunset','particle','paper','night',
+     'aurora','ziliang','zirong','nord','gruvbox','weather'];
    ok(canvasIds.length === THEME_ROSTER.length && THEME_ROSTER.every(id => canvasIds.includes(id)),
       '内置视觉主题共 ' + THEME_ROSTER.length + ' 套，每套一个独立机制', canvasIds.join(','));
    // 主题选择器：分组标签随主题集收撤掉（只剩一套分组时是纯负担），一次渲染全部主题
@@ -1553,9 +1579,33 @@ console.log('\n[关键实现点静态断言]');
    }
    // 写入受阻的守卫必须统一：原先只有记忆评分设防，星级/八股自评静默接受（进度只在内存里，刷新即丢）
    ok(/function blockedByWriteFault\(what\)\{/.test(html)
-      && (html.match(/blockedByWriteFault\(/g) || []).length >= 5
+      && (html.match(/blockedByWriteFault\(/g) || []).length >= 4
       && !/if\(typeof Store !== 'undefined' && Store\.writeFault && Store\.writeFault\(\)\)\{/.test(html),
       '写入受阻守卫统一走 blockedByWriteFault（记忆评分 / 星级标记 / 八股自评口径一致），不再各处自己写一份');
+   // 文档页刷题 = 审题/校对：只记校对进度，不碰学习统计与 FSRS
+   const markPracFn = (html.match(/function markPracticed\(qid\)\{[\s\S]*?\n\}/) || [''])[0];
+   const startPracFn = (html.match(/function startPractice\(scope\)\{[\s\S]*?\n\}/) || [''])[0];
+   ok(/p\.practiced = true; p\.lastPracticeAt = Date\.now\(\); saveProgress\(\);/.test(markPracFn)
+      && !/lastPracticed/.test(markPracFn) && !/\.seen\s*=/.test(markPracFn) && !/\.mastered\s*=/.test(markPracFn)
+      && !/id="masterBtn"/.test(html) && !/function toggleMasterP\(/.test(html),
+      '文档页刷题只记校对进度（practiced/lastPracticeAt），不写 lastPracticed/seen/mastered，也不再提供「标记掌握」');
+   ok(/const order = all\.slice\(\);/.test(startPracFn) && !/\.mastered/.test(startPracFn) && !/isNew/.test(startPracFn)
+      && /const passed=docPassed\(d\)/.test(html) && /function docPassed\(d\)/.test(html),
+      '文档页审题按原顺序包含全部题目（不跳过已掌握、不按新题重排），文档卡进度只认校对记录');
+   ok(/if\(!p \|\| !\(p\.seen \|\| p\.mastered \|\| p\.srLevel \|\| p\.srNext \|\| p\.lastPracticed\)\)\{ fresh\+\+; return; \}/.test(html)
+      && /if\(p\.seen\) ts\+\+;/.test(html)
+      && /if\(!\(p\.seen\|\|p\.mastered\|\|p\.srLevel\|\|p\.srNext\|\|p\.lastPracticed\)\) return;/.test(html),
+      '学习统计与进度页不算只审过的题（未学/已看/进度行过滤都不看 practiced）');
+   ok(/const ref = \(p\.fsrs && p\.fsrs\.last\) \|\| p\.lastPracticed \|\| 0;/.test(html)
+      && /const lastReview = \(p\.fsrs && p\.fsrs\.last\) \|\| p\.lastPracticed \|\| 0;/.test(html),
+      'R 与记忆卡「距上次」优先用 fsrs.last（刷题/八股自评时间不能盖过复习时刻）');
+   ok(/const mergePractice = \(obj, a, b\) => \{/.test(html)
+      && /if\(\(a && a\.practiced\) \|\| \(b && b\.practiced\)\) obj\.practiced = true;/.test(html)
+      && /obj\.lastPracticeAt = Math\.max\(pa, pb\);/.test(html)
+      && /out\[qid\] = mergePractice\(merged, cur, inc\);/.test(html),
+      '备份/云合并保留校对记录（practiced / lastPracticeAt 两侧取并集与较新时间，不被学习状态覆盖）');
+   ok(/learnAppPracticeRecord_v1/.test(html) && /p\.lastPracticeAt = p\.lastPracticed; delete p\.lastPracticed;/.test(html),
+      '旧存档只审过题的 lastPracticed 一次性迁到 lastPracticeAt（不再按学习动作统计）');
    // 焦点归位只在「焦点原本在内容区、且被重渲染卸载」时补：否则每次刷新都会让 .content 拿到焦点，
    // 被全局含 [tabindex] 的焦点环规则描出整屏发光边框（真实踩过 —— 用户实测反馈）
    ok(/const _focusEl = document\.activeElement;/.test(html)
@@ -1596,7 +1646,7 @@ console.log('\n[关键实现点静态断言]');
    // 主题集收敛后：删掉的 id 必须**全部**登记进 THEME_ALIAS —— savedThemeId() 解析不到就返回空串，
    // 应用会退回「跟随系统深浅」并开始实时跟随，用户会觉得"每次打开主题都在变"（删主题最容易漏的一步）
    const legacyIds = ['void','rosepineDawn','frappe','macchiato','rosepine','onedark','shuangren',
-     'rosepineMoon','midnight','dracula','github','everforest','gold'];
+     'rosepineMoon','midnight','dracula','github','everforest','gold','songxing','ripple'];
    const aliasBlock = (html.match(/const THEME_ALIAS = \{[\s\S]*?\n\};/) || [''])[0];
    const missingAlias = legacyIds.filter(id => !new RegExp('\\b' + id + ":\\s*'").test(aliasBlock));
    const badTargets = [...aliasBlock.matchAll(/:\s*'(\w+)'/g)].map(m => m[1]).filter(t => !THEME_ROSTER.includes(t));
@@ -1608,7 +1658,7 @@ console.log('\n[关键实现点静态断言]');
    const wronglyAliased = THEME_ROSTER.filter(id => new RegExp('\\b' + id + ":\\s*'").test(aliasBlock));
    ok(wronglyAliased.length === 0,
       '保留中的主题不得出现在别名表里（否则用户的偏好会被静默改写）', wronglyAliased.join(','));
-   // 评分爆发的形态随主题：11 套要全部登记，且不能是"同一个圆点换颜色"（至少 4 种运动学）
+   // 评分爆发的形态随主题：10 套要全部登记，且不能是"同一个圆点换颜色"（至少 4 种运动学）
    const burstBlock = (html.match(/const BURST_STYLE = \{[\s\S]*?\n\};/) || [''])[0];
    const burstKeys = [...burstBlock.matchAll(/\n  '?([\w-]+)'?:/g)].map(m => m[1]);
    const burstKinds = new Set([...burstBlock.matchAll(/kind:'(\w+)'/g)].map(m => m[1]));
@@ -1616,8 +1666,8 @@ console.log('\n[关键实现点静态断言]');
    ok(burstBlock && missingBurst.length === 0 && burstKinds.size >= 4 && /BURST_STYLE\[currentTheme\]/.test(html),
       '评分爆发的形态随主题（' + burstKeys.length + ' 套已登记 / ' + burstKinds.size + ' 种运动学：'
       + [...burstKinds].join('、') + '）' + (missingBurst.length ? ' —— 缺：' + missingBurst.join(',') : ''));
-   // 缩略图签名：11 套都要有，且 JS 里用到的类必须在 <style> 里真的定义过
-   // （漏定义 = 签名静默不显示，选择器里又退回"11 条颜色带"，属于最容易漏的一步）
+   // 缩略图签名：10 套都要有，且 JS 里用到的类必须在 <style> 里真的定义过
+   // （漏定义 = 签名静默不显示，选择器里又退回"一堆颜色带"，属于最容易漏的一步）
    const sigBlock = (html.match(/const SWATCH_SIG = \{[\s\S]*?\n\};/) || [''])[0];
    const sigKeys = [...sigBlock.matchAll(/\n  '?([\w-]+)'?:/g)].map(m => m[1]);
    const sigClasses = [...sigBlock.matchAll(/'(sig-[\w-]+)'/g)].map(m => m[1]);
@@ -1814,13 +1864,10 @@ console.log('\n[关键实现点静态断言]');
       && /if\(!await confirmDialog\(_pullMsg\)/.test(html),
       'App 评分有分档触觉回执；云拉取确认给出篇数/题数差异预览');
    // —— 主题重做的门禁：四套模板感最强的主题不再回到均匀撒点/规则几何 ——
-   ok(/function drawSongxing[\s\S]{0,2600}_sxMeteors\.push/.test(html)
-      && /mag, size:0\.45\+mag\*2\.3/.test(html)
-      && !/gold:i%5===0/.test(html),
-      '松星改为银河密度带 + 长尾星等 + 泊松间隔流星');
-   ok(/const RIPPLE_SRC = \[\s*\{ax:0\.32/.test(html)
-      && /k\*0\.231/.test(html) && /Math\.pow\(1-ph,1\.7\)/.test(html),
-      '波纹改为一主两辅的不对称涟漪，不再等距同心 + 匀速线性扩张');
+   // 2026-12：松星与波纹两套已整体下线（无别名以外的残留），下面三条守住留下的机制
+   ok(!/function drawSongxing\(/.test(html) && !/function drawRipple\(/.test(html)
+      && !/RIPPLE_SRC/.test(html) && !/_sxMeteors/.test(html) && !/sig-stars|sig-ripple/.test(html),
+      '下线的松星与波纹已删净（绘制函数 / 粒子 / 签名 / 分派都不留死代码）');
    ok(/const CL = \[\[0\.28,0\.34,0\.115\]/.test(html)
       && /b\.group!==a\.group/.test(html),
       '粒子改为三处不等密度簇 + 深度视差，连线只在簇内');
@@ -1843,16 +1890,67 @@ console.log('\n[关键实现点静态断言]');
       && !/<div class="qt" role="button" tabindex="0" data-jump=/.test(html)
       && /inSel = r\.intersectsNode \? r\.intersectsNode\(e\.target\)/.test(html),
       '搜索结果整张卡片可点（此前只有标题文字响应，点摘要/空白无反应）；拖选摘要文字松手不误跳转');
-   ok(!/从零新建一篇文档|（或新建文档）/.test(html),
-      '空状态不再宣传并不存在的「从零新建文档」入口');
+   ok(/id="addDocBtn"/.test(html) && /id="addDocModal"/.test(html)
+      && /function openAddDocModal\(\)/.test(html) && /function submitAddDoc\(\)/.test(html)
+      && /DOCS\.some\(d=>d\.title === title\)/.test(html)
+      && /DOCS\.push\(doc\);[\s\S]{0,120}Store\.saveOrder\(ORDER\);/.test(html)
+      && /c\.querySelector\('#addDocBtn'\)\.onclick = openAddDocModal;/.test(html)
+      && (html.match(/\[\$\('#addModal'\), \$\('#editModal'\), \$\('#addDocModal'\), \$\('#dataModal'\), \$\('#warReportModal'\)\]/g) || []).length === 2
+      && !/从零新建一篇文档|（或新建文档）/.test(html),
+      '文档主页有「添加文档」：可新建空白文档（同名拦截、落库并入序），弹窗接入 Esc/返回键关闭');
    ok(/document\.documentElement\.classList\.toggle\('reduce-motion', on\)/.test(html),
       'invalidateReduceMotion 按系统实际偏好同步 class（旧实现无条件 remove）');
    ok(/if\(!\(imported === 1 && !failed && jsonOk === 1\)\)\{/.test(html),
       '单文件 JSON 导入不再同时弹两条内容重叠的成功提示');
    ok(/const TOAST_ACTION_MS = 6000;/.test(html)
+      && /const TOAST_DONE_MS = 1800;/.test(html)
       && /if\(window\.matchMedia && window\.matchMedia\('\(hover:hover\)'\)\.matches\)\{\s*\n\s*el\.addEventListener\('pointerenter'/.test(html)
-      && !/触屏没有 pointerenter/.test(html),
-      '提示条：悬停暂停只在可悬停设备启用（触屏 tap 也会触发 pointerenter/leave，不能把长提示压成 1.2s）；撤销类提示留 6s');
+      && !/触屏没有 pointerenter/.test(html)
+      && /addEventListener\('focusin'/.test(html) && /addEventListener\('focusout'/.test(html)
+      && /className = 't-bar'/.test(html)
+      && /bar\.animate\(\[\{transform:'scaleX\(1\)'\},\{transform:'scaleX\(0\)'\}\]/.test(html)
+      && /return '已撤销删除'/.test(html) && !/toast\('已撤销删除'\)/.test(html),
+      '提示条「边缘回执」：悬停/键盘焦点都暂停剩余倒计时且触屏不受影响，撤销类提示 6s 带倒计时细线，撤销后原地变成功回执（不另弹一条）');
+   ok(/#soundToggle \.sw\{/.test(html)
+      && /#soundToggle\[aria-pressed="true"\] \.sw > i\{transform:translateX\(12px\)/.test(html)
+      && /class="sw" aria-hidden="true"><i><\/i><\/span><span class="sw-txt">答题音效：开<\/span>/.test(html)
+      && /if\(t\) t\.textContent = label; else b\.appendChild\(document\.createTextNode\(label\)\)/.test(html),
+      '答题音效开关升级为带弹簧球钮的拨动开关（保留 aria-pressed 语义与开/关文案；只改文案不重建节点，过渡才有起始帧）');
+   ok(/const e = 1 - Math\.pow\(1-k, 3\);\s*\/\/ easeOutCubic/.test(html)
+      && /el\._numSettle = el\.animate\(\[/.test(html)
+      && /getComputedStyle\(el\)\.display === 'inline'/.test(html),
+      '数字滚动保持 easeOutCubic + 落位阻尼回弹（过冲只作用在 transform，不改数值；行内数字跳过回弹）');
+   // —— 借鉴 xiaxia-motion-library 的交互设计（期 18/28/35/38 等）——
+   ok(/id="chartCanvas" role="img" tabindex="0"/.test(html)
+      && /function revealChartLine\(/.test(html)
+      && /if\(view !== Views\.OVERVIEW \|\| cur !== canvas \|\| !canvas\.isConnected\) return;/.test(html)
+      && /e\.key === 'ArrowLeft' \|\| e\.key === 'ArrowRight'/.test(html)
+      && /function chartDayAt\(g, idx\)/.test(html)
+      && /ctx\.rect\(padL - 4, padT - 8, \(W - padL - padR\) \* rev \+ 4, chartH \+ 16\)/.test(html),
+      '趋势图：折线描线显现 + 画布可聚焦用 ←/→/Home/End 查数、Enter 详情、Esc 取消（复用 chartDayAt 口径）');
+   ok(/class="sk-hint" aria-hidden="true">\/<\/span>/.test(html)
+      && /function paintSearchSel\(/.test(html)
+      && /\.sr-item\.sel\{border-color:var\(--accent\)\}/.test(html)
+      && /_searchSel = _searchSel < 0 \? \(e\.key==='ArrowDown' \? 0 : _sItems\.length - 1\)/.test(html),
+      '搜索：桌面显示 / 快捷键提示；搜索结果支持 ↑/↓ 键盘选中 + Enter 打开，选中行只亮描边');
+   ok(/id="soundEq" aria-hidden="true"><i><\/i><i><\/i><i><\/i><i><\/i><\/span>/.test(html)
+      && /\.eq\{display:inline-flex/.test(html)
+      && /delay:i\*260/.test(html),
+      '试听四档：四根音量谱柱按 AGAIN→HARD→GOOD→EASY 排程同拍跳动');
+   ok(/btn\.animate\(\[\{transform:'scale\(1\)'\},\{transform:'scale\(1\.22\)',offset:\.35\}/.test(html)
+      && /ico\.animate\(\[\{transform:'scale\(\.6\)'\},\{transform:'scale\(1\.18\)',offset:\.45\}/.test(html),
+      '标记掌握点亮星标 / 撤销原地回执的图标都做轻量落位回弹（只动 transform）');
+   // 天气主题：失败提示按 warn/error 分色（旧写法走默认 success 绿勾）；IP 定位三家并发；离线不空等
+   ok(/没能获取天气，先用默认效果（多云）',\s*\{ type: wxHasData\(\) \? 'error' : 'warn' \}/.test(html)
+      && /const tasks = WX_IP_PROVIDERS\.map\(url => wxFetchJson\(url, 5000\)/.test(html)
+      && /navigator\.onLine === false/.test(html)
+      && /if\(currentTheme !== 'weather'\) return;[\s\S]{0,200}天气已更新/.test(html),
+      '天气主题：失败提示按「无缓存=警告 / 沿用缓存=错误」分色，等待定位/刷新期间切走不弹过期提示；IP 定位并发先到先得');
+   // 本地新建的空文档走普通卡（不能标成「待导入」）；仅种子里的空壳占位走紧凑卡
+   ok(/const docForm = d => \(\(d\.questions && d\.questions\.length\) \|\| d\.source === '本地'\) \? 'normal' : 'empty'/.test(html)
+      && /tot \? `\$\{dp\}% 已过（\$\{passed\}\/\$\{tot\}）/.test(html)
+      && /暂无题目 · 点开添加/.test(html),
+      '「添加文档」新建的空白文档用普通卡（显示「暂无题目 · 点开添加」），不再被标成「待导入」');
    const manifestSrc = fs.readFileSync(path.join(ROOT, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
    ok(/android\.permission\.VIBRATE/.test(manifestSrc),
       'AndroidManifest 声明 VIBRATE：WebView 的 navigator.vibrate 需要它，缺了触觉回执静默失效');

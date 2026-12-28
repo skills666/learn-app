@@ -292,6 +292,12 @@
   .topbar .search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.16)}
   .topbar .search:focus-within .search-ic{color:var(--accent)}
   .topbar .search input{background:none;border:none;outline:none;color:var(--text);font-size:var(--fs-ui);width:180px}
+  /* 命令搜索框的快捷键提示（借鉴黑白极简「命令搜索框」）：只做视觉提示，点击不拦截焦点；
+     窄屏顶栏没有余量，只在桌面宽度显示。键盘 / 与 Ctrl+K 本来就已支持（见全局 keydown） */
+  .topbar .search .sk-hint{display:none;flex:none;min-width:18px;height:18px;padding:0 5px;border:1px solid var(--line2);
+    border-radius:var(--r-xs);color:var(--muted);font-size:var(--fs-xs);line-height:16px;text-align:center;
+    font-family:var(--font-mono);pointer-events:none}
+  @media (min-width:769px){ .topbar .search .sk-hint{display:inline-block} }
   /* 占位符用 --muted 而不是最淡的 --faint：--faint 压 --panel 只有约 3.7:1，
      低于 WCAG 对小字的 4.5:1（热力图刻度早先已因同样原因改成 --muted，这里漏改了） */
   .topbar .search input::placeholder{color:var(--muted);opacity:1}
@@ -308,6 +314,18 @@
   .btn.ghost{background:transparent}
   @media (hover:hover){ .btn.danger:hover{border-color:var(--bad);color:var(--bad)} }
   .btn.sm{min-height:var(--ctl-sm);padding:5px 9px;font-size:var(--fs-sm)}
+  /* 答题音效拨动开关（借鉴「极简苹果开关」）：胶囊轨道 + 带过冲的弹簧球钮。
+     状态仍由按钮的 aria-pressed 驱动，文案「开/关」照旧保留，不靠颜色单独传达状态；
+     按键本身的按压缩放沿用 .btn 统一反馈，这里只给球钮位移加一点回弹 */
+  #soundToggle .sw{position:relative;flex:none;width:30px;height:18px;border-radius:999px;background:var(--panel2);
+    border:1px solid var(--line2);transition:background-color .22s var(--ease-out),border-color .22s var(--ease-out)}
+  #soundToggle .sw > i{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--muted);
+    transition:transform .3s cubic-bezier(.34,1.56,.64,1),background-color .18s var(--ease-out)}
+  #soundToggle[aria-pressed="true"] .sw{background:rgba(var(--accent-rgb),.26);border-color:var(--accent)}
+  #soundToggle[aria-pressed="true"] .sw > i{transform:translateX(12px);background:var(--accent)}
+  /* 试听四档的音量谱柱（借鉴音量 UI 的频谱柱）：四根小柱按 AGAIN→HARD→GOOD→EASY 的节拍依次跳一下 */
+  .eq{display:inline-flex;align-items:flex-end;gap:2px;height:14px;flex:none}
+  .eq > i{display:block;width:2.5px;height:14px;border-radius:1px;background:var(--accent);opacity:.35;transform:scaleY(.32);transform-origin:bottom center}
   .main{flex:1;display:flex;flex-direction:column;overflow:hidden}
   /* 滚动条常驻：overflow-y:scroll 让槽位恒定（轨道是透明的，没滚动时完全看不见）。
      若用 auto，评分换题/展开答案导致内容高度跨越视口时，滚动条会出现或消失 → 内容宽度增减 10px，
@@ -443,6 +461,8 @@
   .docs-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
   .docs-toolbar .dt-count{color:var(--muted);font-size:var(--fs-ui);font-weight:500;font-variant-numeric:tabular-nums}
   .docs-toolbar .dt-count b{color:var(--accent)}
+  /* 文档主页操作区：导入题库 + 添加文档；窄屏折行时靠右对齐，不挤压左侧计数 */
+  .docs-toolbar .dt-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
   /* 每张卡片等高等宽，标题撑开、进度与按钮贴底 */
   .docs-wrap{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:16px;align-items:stretch}
   .docs-wrap .q{margin-bottom:0;display:flex;flex-direction:column;height:100%;padding:16px}
@@ -581,12 +601,16 @@
      首次按 110px 估算占位，渲染过一次后记住真实高度，滚动条长度不会来回跳。
      只有搜索页能这么用 —— 浏览页的 .q 卡片要参与 flipAway，靠真实 getBoundingClientRect 算位移，
      被跳过的元素会返回估算值，删除动画会算错。 */
-  .sr-item{border-radius:var(--r-lg);padding:12px 16px;margin-bottom:8px;content-visibility:auto;contain-intrinsic-size:auto 110px;
+  .sr-item{display:block;border-radius:var(--r-lg);padding:12px 16px;margin-bottom:8px;content-visibility:auto;contain-intrinsic-size:auto 110px;
            transition:border-color var(--dur-fast);cursor:pointer}
   /* 列表条目只做描边点亮：不上浮不位移不投影 */
   @media (hover:hover){
     .sr-item:hover{border-color:var(--line2)}
   }
+  /* 键盘上下键选中的结果行：与顶栏标签的选中态同一语言，只点亮描边（不铺底色不抬升） */
+  .sr-item.sel{border-color:var(--accent)}
+  /* 趋势图画布可聚焦查数（借鉴「七日趋势描线」）：焦点环跟其它交互控件一致 */
+  #chartCanvas:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
   .sr-item .src{font-size:var(--fs-xs);color:var(--muted);font-weight:500;margin-bottom:4px}
   .sr-item .qt{font-weight:500;cursor:pointer}
   .sr-item .snip{color:var(--muted);font-size:var(--fs-ui);margin-top:6px;line-height:1.6;text-wrap:pretty}
@@ -726,7 +750,7 @@
   .toast-stack{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom, 0px) + var(--kb));left:50%;transform:translateX(-50%);
     display:flex;flex-direction:column;align-items:center;gap:8px;z-index:80;pointer-events:none;
     width:max-content;max-width:calc(100vw - 32px - 2 * var(--safe-x, 0px))}
-  .toast{display:flex;align-items:center;gap:10px;pointer-events:auto;
+  .toast{display:flex;align-items:center;gap:10px;pointer-events:auto;position:relative;overflow:hidden;
     max-width:100%;background:var(--panel2);border:1px solid var(--line2);border-left:3px solid var(--accent);
     color:var(--text);padding:11px 16px;border-radius:var(--r-lg);font-size:var(--fs-body);line-height:1.5;
     box-shadow:var(--e3);opacity:0;transform:translateY(16px) scale(.98);
@@ -740,6 +764,10 @@
   .toast .t-act{flex:none;border:1px solid var(--line2);background:var(--panel);color:var(--accent);
     border-radius:var(--r-xs);padding:4px 10px;font-size:var(--fs-sm);cursor:pointer;min-height:28px}
   .toast .t-act:hover{background:var(--bg2)}
+  /* 撤销类提示的倒计时细线：贴着卡片下沿，随剩余时间线性收短；暂停/恢复由 toast() 驱动 */
+  .toast .t-bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--accent);opacity:.65;
+    transform-origin:left center;pointer-events:none}
+  .toast.t-error .t-bar{background:var(--bad)} .toast.t-warn .t-bar{background:var(--warn)} .toast.t-success .t-bar{background:var(--good)}
   /* 写入失败横幅：与 toast 的关键区别是「不会自动消失」——保存失败是持续状态，
      toast 3 秒后消失等于没提示（用户不会因此停下手上的复习）。
      它由 Store 的失败回调驱动，出现与否不依赖任何调用方去检查返回值。 */
@@ -939,26 +967,23 @@
   .theme-card .tc-swatch .tc-band{position:absolute;left:0;right:0;top:0;height:9px}
   .theme-card .tc-swatch .tc-dot{position:absolute;right:4px;bottom:4px;width:8px;height:8px;border-radius:50%;border:1px solid rgba(0,0,0,.18)}
   /* 缩略图的「签名元素」：每套主题在色带之外再画一个小记号，一眼能看出它的机制是什么
-     （否则 11 个缩略图看上去就是 11 条颜色带 —— 选择器里根本分不出谁是谁）。
+     （否则各主题缩略图看上去都是一条颜色带 —— 选择器里根本分不出谁是谁）。
      全部用纯 CSS 渐变画出来：不引图片、不加请求、不占额外 DOM 层级。
      亮度刻意压在 0.3~0.9：够看清是什么，又不至于压住缩略图本身的配色。 */
   .theme-card .tc-swatch .tc-sig{position:absolute;left:0;right:0;top:9px;bottom:0;pointer-events:none}
   .sig-rays{background:linear-gradient(68deg,transparent 34%,rgba(255,255,255,.55) 40%,transparent 46%,transparent 58%,rgba(255,255,255,.42) 64%,transparent 70%)}
-  /* 与重做后的画布对齐：粒子是三处疏密不均的簇，松星是斜向银河带 + 长尾星等 + 一道流星 */
+  /* 与重做后的画布对齐：粒子是三处疏密不均的簇；星河是一道旋臂 */
   .sig-link{background:radial-gradient(ellipse 10px 7px at 24% 74%,rgba(111,183,201,.34),transparent 72%),radial-gradient(ellipse 13px 9px at 70% 38%,rgba(139,159,214,.30),transparent 72%),radial-gradient(circle at 22% 72%,rgba(255,255,255,.95) 0 1.4px,transparent 2px),radial-gradient(circle at 31% 78%,rgba(255,255,255,.65) 0 1px,transparent 1.6px),radial-gradient(circle at 68% 36%,rgba(255,255,255,.9) 0 1.4px,transparent 2px),radial-gradient(circle at 75% 45%,rgba(255,255,255,.6) 0 1px,transparent 1.6px),radial-gradient(circle at 84% 72%,rgba(255,255,255,.5) 0 1px,transparent 1.6px)}
-  .sig-stars{background:linear-gradient(148deg,transparent 30%,rgba(212,168,84,.10) 42%,rgba(224,208,255,.14) 55%,transparent 68%),radial-gradient(circle at 22% 72%,rgba(255,255,255,.95) 0 1.4px,transparent 2px),radial-gradient(circle at 38% 58%,rgba(255,255,255,.7) 0 1px,transparent 1.6px),radial-gradient(circle at 56% 46%,rgba(212,168,84,.9) 0 1.3px,transparent 2px),radial-gradient(circle at 72% 36%,rgba(255,255,255,.8) 0 1.2px,transparent 1.8px),radial-gradient(circle at 84% 66%,rgba(212,168,84,.65) 0 1px,transparent 1.6px)}
-  .sig-stars::after{content:'';position:absolute;left:60%;top:16%;width:15px;height:1px;background:linear-gradient(90deg,rgba(230,222,255,.9),transparent);transform:rotate(17deg)}
   .sig-spiral{background:conic-gradient(from 200deg at 44% 54%,rgba(255,255,255,.62) 0 70deg,transparent 70deg);-webkit-mask-image:radial-gradient(circle at 44% 54%,transparent 0 5px,#000 6px 11px,transparent 12px);mask-image:radial-gradient(circle at 44% 54%,transparent 0 5px,#000 6px 11px,transparent 12px)}
   .sig-sheen{background:linear-gradient(58deg,transparent 26%,rgba(255,255,255,.30) 44%,rgba(255,255,255,.62) 52%,rgba(255,255,255,.30) 60%,transparent 78%)}
   .sig-clouds{background:repeating-linear-gradient(180deg,transparent 0 3px,rgba(255,255,255,.62) 3px 5.5px,transparent 5.5px 7.5px)}
   .sig-scan{background:repeating-linear-gradient(180deg,transparent 0 3.5px,rgba(255,255,255,.34) 3.5px 4.2px,transparent 4.2px 7px),linear-gradient(180deg,transparent 46%,rgba(255,255,255,.75) 49% 51%,transparent 54%)}
-  /* 极光：底部发出的三道弯曲帘幕（旧版是 4px/12px 等距梳齿）；波纹：倾斜椭圆，不再是正圆 */
+  /* 极光：底部发出的三道弯曲帘幕（旧版是 4px/12px 等距梳齿） */
   .sig-aurora{background:radial-gradient(ellipse 7px 20px at 30% 92%,rgba(95,227,176,.42),transparent 72%),radial-gradient(ellipse 9px 24px at 62% 96%,rgba(87,183,224,.38),transparent 72%),radial-gradient(ellipse 6px 18px at 82% 90%,rgba(169,139,214,.32),transparent 72%);opacity:.72}
-  .sig-ripple{background:radial-gradient(circle at 38% 62%,rgba(255,255,255,.12) 0 2px,transparent 3px)}
-  .sig-ripple::before{content:'';position:absolute;left:24%;top:38%;width:20px;height:12px;border:1px solid rgba(255,255,255,.5);border-radius:50%;transform:rotate(-10deg)}
-  .sig-ripple::after{content:'';position:absolute;left:12%;top:24%;width:32px;height:19px;border:1px solid rgba(255,255,255,.26);border-radius:50%;transform:rotate(-10deg)}
   .sig-zirong{background:radial-gradient(circle at 26% 36%,rgba(207,227,107,.9) 0 1.4px,transparent 2px),radial-gradient(circle at 60% 62%,rgba(230,195,132,.85) 0 1.3px,transparent 1.9px),radial-gradient(circle at 78% 30%,rgba(207,227,107,.7) 0 1.1px,transparent 1.6px),radial-gradient(circle at 44% 78%,rgba(143,179,106,.7) 0 1.1px,transparent 1.6px)}
   .sig-gruvbox{background:radial-gradient(circle at 30% 82%,rgba(224,123,63,.9) 0 1.3px,transparent 1.9px),radial-gradient(circle at 55% 66%,rgba(200,85,61,.8) 0 1.2px,transparent 1.8px),radial-gradient(circle at 70% 40%,rgba(216,176,113,.7) 0 1px,transparent 1.5px),radial-gradient(circle at 42% 30%,rgba(224,123,63,.5) 0 .9px,transparent 1.4px)}
+  /* 天气：太阳一角 + 一团云 + 斜落雨丝（实际配色/天象随当地天气变，签名只是它的固定符号） */
+  .sig-weather{background:radial-gradient(circle at 78% 26%,rgba(255,214,126,.95) 0 3px,transparent 4.5px),radial-gradient(ellipse 12px 6px at 44% 56%,rgba(255,255,255,.82),transparent 72%),linear-gradient(102deg,transparent 42%,rgba(170,210,240,.8) 43% 45%,transparent 46% 55%,rgba(170,210,240,.65) 56% 58%,transparent 59% 67%,rgba(170,210,240,.5) 68% 70%,transparent 71%)}
   .theme-card .tc-name{font-size:var(--fs-xs);font-weight:600;color:var(--text);line-height:1}
   /* 项目拷打 */
   .grill-mode-row{display:flex;gap:12px;margin:16px 0 4px;flex-wrap:wrap}
@@ -1511,7 +1536,7 @@
     })();
     </script>
     <div class="search">
-      <svg class="search-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg> <input id="searchInput" placeholder="搜索" autocomplete="off" aria-label="搜索题目">
+      <svg class="search-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg> <input id="searchInput" placeholder="搜索" autocomplete="off" aria-label="搜索题目"><span class="sk-hint" aria-hidden="true">/</span>
     </div>
     <button type="button" class="btn ghost" id="dataBtn" title="设置" aria-label="设置"><svg class="btn-ic" viewBox="0 0 24 24"><path d="M4 21v-6M4 11V3M12 21v-8M12 9V3M20 21v-4M20 13V3M1 15h6M9 9h6M17 17h6"/></svg><span class="btn-label">设置</span></button>
     <button type="button" class="btn ghost" id="themeBtn" title="切换主题" aria-label="切换主题"><svg class="btn-ic" viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.2 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 22 10.6C21.4 5.8 17.1 2 12 2z"/><circle cx="7.5" cy="11.5" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7" r="1.2"/></svg></button>
@@ -1599,7 +1624,7 @@
         <div class="set-head"><svg class="btn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>声音与反馈 <span class="set-arrow">▾</span></div>
         <div class="rv"><div class="rv-in"><div class="set-body">
           <div class="set-hint">只在<b>评分那一下</b>出声（翻页、展开答案不响），每声不到 0.2 秒。音色跟随当前主题，换主题时会自动试听一声；四档的音高由低到高，和爆发粒子的颜色（红→橙→主色→绿）说的是同一件事。</div>
-          <div class="set-btns"><button type="button" class="btn sm" id="soundToggle" aria-pressed="true"><svg class="btn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg> 答题音效：开</button> <button type="button" class="btn sm" id="soundPreview"><svg class="btn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> 试听四档</button></div>
+          <div class="set-btns"><button type="button" class="btn sm" id="soundToggle" aria-pressed="true"><span class="sw" aria-hidden="true"><i></i></span><span class="sw-txt">答题音效：开</span></button> <button type="button" class="btn sm" id="soundPreview"><span class="eq" id="soundEq" aria-hidden="true"><i></i><i></i><i></i><i></i></span> 试听四档</button></div>
         </div></div></div>
       </div>
       <!-- 4. 进阶操作 -->
@@ -1675,6 +1700,20 @@
     <div class="actions">
       <button type="button" class="btn ghost" id="editCancel">取消</button>
       <button type="button" class="btn primary" id="editSubmit">保存修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD DOCUMENT MODAL -->
+<div class="modal-bg" id="addDocModal" role="dialog" aria-modal="true" aria-label="添加文档">
+  <div class="modal">
+    <h3><svg class="btn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> 添加文档</h3>
+    <label for="newDocTitle">文档名称 *</label>
+    <input type="text" id="newDocTitle" placeholder="例如：Java 并发 / 计算机网络" aria-label="文档名称" maxlength="60" autocomplete="off">
+    <div class="desc">创建后会进入该文档，可继续「添加题目」；已有 JSON / Markdown 题库请用「导入题库」。</div>
+    <div class="actions">
+      <button type="button" class="btn ghost" id="addDocCancel">取消</button>
+      <button type="button" class="btn primary" id="addDocSubmit"><svg class="btn-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> 创建文档</button>
     </div>
   </div>
 </div>
@@ -2163,21 +2202,20 @@ function celebrateConfetti(opts){
    从点击点向外迸发一小撮主题色粒子，带重力，约 0.55s 后自灭 */
 let _burstCanvas = null;
 /* ===== 评分爆发：形态随主题走 =====
-   五种运动学（dot / ray / spiral / bloom / ring）+ 一张参数表 —— 不给 11 套主题各写一个帧循环。
+   五种运动学（dot / ray / spiral / bloom / ring）+ 一张参数表 —— 不给每套主题各写一个帧循环。
    表里没有的主题（含用户自建配色）落回默认参数：原来的"弹道圆点"。
    这些都是一次性小动画，不参与主渲染循环；画布按 1:1 像素建（不吃 dpr，够用且省）。 */
 const BURST_STYLE = {
   sunset:   { kind:'ray',    n:10, sp:[170,380], drag:2.1, r:2.2, alpha:0.42, tail:0.075 },   // 斜光：光柱
   particle: { kind:'dot',    n:14, sp:[95,265],  grav:520,  r:2.8, alpha:0.55, link:true },   // 粒子：连线成网
-  songxing: { kind:'dot',    n:12, sp:[35,115],  grav:-26,  r:2.4, alpha:0.46, twinkle:true },// 松星：上飘星点
   night:    { kind:'spiral', n:15, sp:[75,205],  spin:[2.2,4.8], r:2.6, alpha:0.50 },         // 星河：螺旋甩出
   paper:    { kind:'bloom',  n:3,  grow:[95,150],  r:7,  alpha:0.24, ink:true },              // 绢：墨点晕开
   ziliang:  { kind:'bloom',  n:4,  grow:[110,170], r:11, alpha:0.30, white:true },            // 云海：云团推开
   nord:     { kind:'ray',    n:13, sp:[110,300], drag:2.6, r:1.6, alpha:0.48, tail:0.045, crystal:true }, // 霜原：冰晶
-  aurora:   { kind:'spiral', n:14, sp:[70,210],   spin:[2.0,4.2], r:2.4, alpha:0.50 },   // 极光：螺旋甲出
-  ripple:   { kind:'ring',   n:3,  grow:[120,200], r:2, alpha:0.30 },                    // 波纹：同心圆扩散
+  aurora:   { kind:'spiral', n:14, sp:[70,210],   spin:[2.0,4.2], r:2.4, alpha:0.50 },   // 极光：螺旋甩出
   zirong:   { kind:'dot',    n:11, sp:[30,110],   grav:-18, r:2.6, alpha:0.5, twinkle:true }, // 流萤：暖点呼吸
-  gruvbox:  { kind:'dot',    n:13, sp:[40,150],   grav:-140, r:2.2, alpha:0.5 }           // 余烬：暖火星上飘
+  gruvbox:  { kind:'dot',    n:13, sp:[40,150],   grav:-140, r:2.2, alpha:0.5 },          // 余烬：暖火星上飘
+  weather:  { kind:'dot',    n:12, sp:[60,210],   grav:420,  r:2.4, alpha:0.5 }           // 天气：雨点轻落式弹道
 };
 function burstParticles(x, y, opts){
   opts = opts || {};
@@ -2322,15 +2360,14 @@ const TONE_DEFAULT = { wave:'sine', base:523.25, dec:.11 };
 const TONE_STYLE = {
   sunset:   { wave:'triangle', base:440.00, dec:.13 },                       // 斜光：暖中音，略带泛音的厚
   particle: { wave:'sine',     base:659.25, dec:.10, oct:.18 },              // 粒子：清亮 + 一层八度泛音
-  songxing: { wave:'sine',     base:784.00, dec:.17, oct:.22 },              // 松星：星点，余韵最长的一档
   night:    { wave:'triangle', base:587.33, dec:.15, oct:.15 },              // 星河：暖金，中等厚度
   paper:    { wave:'sine',     base:523.25, dec:.075 },                      // 绢：全站最短最轻 —— 它要当纸
   ziliang:  { wave:'sine',     base:493.88, dec:.09 },                       // 云海：略低于绢，不抢浅底页面的静
   nord:     { wave:'sine',     base:880.00, dec:.065 },                      // 霜原：最高最脆，对应冰晶
   aurora:   { wave:'triangle', base:659.25, dec:.20, oct:.25 },              // 极光：光幕，延音与泛音都最足
-  ripple:   { wave:'sine',     base:587.33, dec:.14, lp:2400 },              // 波纹：低通抹掉高频 → 水下的闷
   zirong:   { wave:'triangle', base:740.00, dec:.11 },                       // 流萤：轻快的高位暖音
-  gruvbox:  { wave:'square',   base:392.00, dec:.09, lp:1600, vol:.084 }     // 余烬：方波的 8-bit 火星味；
+  gruvbox:  { wave:'square',   base:392.00, dec:.09, lp:1600, vol:.084 },    // 余烬：方波的 8-bit 火星味；
+  weather:  { wave:'sine',     base:622.25, dec:.12, oct:.14 }               // 天气：中等清亮，略带泛音（雨雪声感）
 };                                                                            //   方波天生刺耳，所以同时压音量 + 低通砍谐波
 const TONE_VOL = 0.1, TONE_CUTOFF = 4200;   // 默认峰值增益 / 默认低通截止（0.05 实测偏轻，用户要求翻倍）
 /* 四档半音偏移：根音 → 大三度 → 纯五度 → 八度。
@@ -2478,12 +2515,27 @@ function countUpNum(el, to, from, dur, fmt){
   const a = +from || 0, b = +to || 0;
   if(typeof requestAnimationFrame !== 'function' || prefersReduce()){ el.textContent = fmt(b); return; }
   if(a === b){ el.textContent = fmt(b); return; }
+  // 滚动仍走 easeOutCubic（起手快，统计数字响应不拖沓）；落位后数字容器做一次极小的阻尼回弹
+  // （借鉴「回弹滚字」的落位余振）。过冲只作用在 transform 上、绝不改动数值本身 ——
+  // 不向用户显示一个假的中间金额/题数。行内元素（顶栏统计条里的 <b>）不接收 transform，跳过回弹只滚动。
+  const settle = () => {
+    try{
+      if(typeof el.animate !== 'function' || getComputedStyle(el).display === 'inline') return;
+      if(el._numSettle){ try{ el._numSettle.cancel(); }catch(_){} }
+      el._numSettle = el.animate([
+        {transform:'translateY(0) scale(1)'},
+        {transform:'translateY(-1px) scale(1.028)', offset:.38},
+        {transform:'translateY(0) scale(.996)', offset:.72},
+        {transform:'translateY(0) scale(1)'}
+      ], {duration:300, easing:'cubic-bezier(.22,.61,.36,1)'});
+    }catch(_){}
+  };
   const t0 = performance.now();
   const step = ts => {
     const k = Math.min(1, (ts - t0) / (dur || 650));
     const e = 1 - Math.pow(1-k, 3);   // easeOutCubic
     el.textContent = fmt(a + (b-a)*e);
-    if(k < 1) requestAnimationFrame(step);
+    if(k < 1) requestAnimationFrame(step); else settle();
   };
   requestAnimationFrame(step);
 }
@@ -2643,9 +2695,10 @@ function retrievabilityOf(p, now){
   const t = now || Date.now();
   const st = (p.fsrs && p.fsrs.s > 0) ? p.fsrs : fsrsStateOf(p, t);
   if(!st || !(st.s > 0)) return null;
-  // 参考时刻只认"真的练过"的时间戳：fsrsStateOf 对缺 lastPracticed 的旧记录会把 st.last 兜成 now，
-  // 那等价于"刚刚练过"、算出 R=100%，正好是最该避开的谎报
-  const ref = p.lastPracticed || (p.fsrs && p.fsrs.last) || 0;
+  // 参考时刻优先取 FSRS 卡自己的上次复习时间；没有 fsrs 的老记录才回退 lastPracticed。
+  // lastPracticed 还会被八股自评（mockGrade）等路径更新，不能盖过 FSRS 的复习时刻，
+  // 否则只翻过/自评过、没评分的排期题 R 会被拉到 ~100%（保留率虚高、队列排序失真）。
+  const ref = (p.fsrs && p.fsrs.last) || p.lastPracticed || 0;
   if(!ref) return null;
   return fsrsRetrievability(Math.max(0, (t - ref) / 86400000), st.s);
 }
@@ -2994,7 +3047,7 @@ function warLogAdd(now, qid, g, pr, newLvl, newMastered){
   d.c[g-1]++;
   if(d.q.indexOf(qid) === -1) d.q.push(qid);   // 同一题当天反复刷：次数照加，但"覆盖题数"只算一道
   if(!(pr && pr.fsrs)) d.nw++;                 // 首次作答：此前从未评分过。不能用 lastPracticed 判定 ——
-                                               // 刷题模式翻页（markPracticed）也会写它，"首刷"会被算漏
+                                               // 八股自评（mockGrade）等路径也会写它，"首刷"会被算漏
   if(newMastered && !pr.mastered) d.mUp++;     // 本次评「简单」把题推成掌握
   if(!newMastered && pr.mastered) d.mDown++;   // 本次评「忘了」把掌握的题打回
   // 用排序权重比较：等级可能是 'M'，与数字直接比大小恒为 false，掌握被打回（M → Lv0）会漏计
@@ -3389,7 +3442,8 @@ function renderAIBlock(qid){
 }
 function docById(id){ return DINDEX.get(id); }
 function questionById(qid){ return QINDEX.get(qid); }
-function docSeen(d){ return (d.questions||[]).filter(q => { const p=PROGRESS[q.id]; return p && (p.practiced || p.seen); }).length; }
+// 文档卡 / 浏览页的「已过」进度只认文档页刷题留下的 practiced（审题/校对记录，与学习进度分开算）
+function docPassed(d){ return (d.questions||[]).filter(q => { const p=PROGRESS[q.id]; return p && p.practiced; }).length; }
 function docMastered(d){ return (d.questions||[]).filter(q => PROGRESS[q.id] && PROGRESS[q.id].mastered).length; }
 function docClears(id){ return CLEARS[id] || 0; }
 function totalQuestions(){ return DOCS.reduce((a,d)=>a+(d.questions||[]).length,0); }
@@ -3689,7 +3743,7 @@ function consumeBackPress(){
   // 1) 确认框在最上层（z-index 9999）：返回 = 取消。复用 Esc 那条分支，避免按钮与返回键两套结论
   if(typeof _confirmCancel === 'function' && _confirmCancel){ try{ _confirmCancel(); return true; }catch(e){ warnSilent('确认框取消回调失败', e); } }
   // 2) 普通弹窗 / 主题气泡：关最上面那个（名单与 Esc 分支一致，含从热力图打开的战报）
-  const modals = [$('#addModal'), $('#editModal'), $('#dataModal'), $('#warReportModal')].filter(el => el && el.classList.contains('show'));
+  const modals = [$('#addModal'), $('#editModal'), $('#addDocModal'), $('#dataModal'), $('#warReportModal')].filter(el => el && el.classList.contains('show'));
   if(modals.length){
     const top = modals[modals.length-1];
     // 添加/编辑题目弹窗里有「正在写的内容」，而硬件返回键是反射性动作（手机上还没有 Esc 可替代）：
@@ -3750,6 +3804,7 @@ function warnSilent(tag, e){
    自动分级只对调用方没显式给 type 的情况生效 —— 显式 type 优先（未来新增调用点用）。 */
 const TOAST_MAX = 3, TOAST_MS = {success:3200, info:3200, warn:4600, error:5600};
 const TOAST_ACTION_MS = 6000;   // 带操作按钮（撤销）的提示留久一点：3 秒内看清并点中撤销太难
+const TOAST_DONE_MS = 1800;     // 撤销完成后原地回执的停留时长
 function toast(msg, opts){
   const stack = $('#toast'); if(!stack || !msg) return;
   const o = (opts && typeof opts === 'object') ? opts : {};
@@ -3769,29 +3824,102 @@ function toast(msg, opts){
   body.className = 't-msg'; body.textContent = s;
   el.appendChild(ico); el.appendChild(body);
 
-  let timer = null, done = false;
+  const hasAction = !!(o.action && typeof o.action.label === 'string' && typeof o.action.onClick === 'function');
+  /* 倒计时细线（借鉴「边缘回执」）：只有带操作按钮的提示才有，直观显示还剩多少时间可点；
+     动画与计时器共用同一组暂停/恢复信号，悬停或键盘焦点落在提示里时一起停住 */
+  let bar = null, barAnim = null;
+  if(hasAction && !prefersReduce()){
+    bar = document.createElement('span'); bar.className = 't-bar'; bar.setAttribute('aria-hidden','true');
+    el.appendChild(bar);
+  }
+
+  let timer = null, done = false, morphed = false;
+  let remaining = 0, deadline = 0;
+  let hoverPaused = false, focusPaused = false, paused = false;
+
   const dismiss = () => {
     if(done) return; done = true;
-    clearTimeout(timer); el.classList.remove('show');
+    clearTimeout(timer); timer = null;
+    el.classList.remove('show');
     setTimeout(() => { try{ if(el.parentNode) el.parentNode.removeChild(el); }catch(_){} }, 220);
   };
-  if(o.action && typeof o.action.label === 'string' && typeof o.action.onClick === 'function'){
-    const btn = document.createElement('button');
+  const pauseTimer = () => {
+    if(done || morphed || paused) return;
+    paused = true;
+    remaining = Math.max(0, deadline - Date.now());
+    clearTimeout(timer); timer = null;
+    try{ if(barAnim) barAnim.pause(); }catch(_){}
+  };
+  const resumeTimer = () => {
+    if(done || morphed || !paused) return;
+    paused = false;
+    if(remaining <= 0){ dismiss(); return; }
+    deadline = Date.now() + remaining;
+    timer = setTimeout(dismiss, remaining);
+    try{ if(barAnim) barAnim.play(); }catch(_){}
+  };
+  const syncPause = () => {
+    if(done || morphed) return;
+    if(hoverPaused || focusPaused) pauseTimer(); else resumeTimer();
+  };
+  const arm = (ms) => {
+    clearTimeout(timer); timer = null;
+    remaining = Math.max(0, ms);
+    deadline = Date.now() + remaining;
+    paused = false;
+    timer = setTimeout(dismiss, remaining);
+  };
+
+  let btn = null;
+  if(hasAction){
+    btn = document.createElement('button');
     btn.type = 'button'; btn.className = 't-act'; btn.textContent = o.action.label;
-    btn.onclick = () => { dismiss(); try{ o.action.onClick(); }catch(e){ warnSilent('提示操作失败', e); } };
+    btn.onclick = () => {
+      if(done) return;
+      let ret = null;
+      try{ ret = o.action.onClick(); }catch(e){ warnSilent('提示操作失败', e); }
+      if(typeof ret === 'string' && ret){
+        /* 「边缘回执」式原地回执：不另弹一条、卡片不立刻消失；去掉按钮换成成功态文案再停留一会儿。
+           不新建 toast 也避免同一操作在提示栈里同时占两条 */
+        morphed = true; paused = false; hoverPaused = false; focusPaused = false;
+        clearTimeout(timer); timer = null;
+        try{ if(barAnim) barAnim.cancel(); }catch(_){}
+        if(bar){ bar.remove(); bar = null; barAnim = null; }
+        el.classList.remove('t-error','t-warn');
+        el.classList.add('t-success');
+        ico.textContent = '✓';
+        if(!prefersReduce() && typeof ico.animate === 'function'){
+          try{ ico.animate([{transform:'scale(.6)'},{transform:'scale(1.18)',offset:.45},{transform:'scale(1)'}], {duration:260, easing:'cubic-bezier(.22,.61,.36,1)'}); }catch(_){}
+        }
+        body.textContent = ret;
+        if(btn){ btn.remove(); btn = null; }
+        deadline = Date.now() + TOAST_DONE_MS;
+        timer = setTimeout(dismiss, TOAST_DONE_MS);
+      } else {
+        dismiss();
+      }
+    };
     el.appendChild(btn);
   }
+
   stack.appendChild(el);
   while(stack.children.length > TOAST_MAX) stack.removeChild(stack.firstChild);
   requestAnimationFrame(()=>el.classList.add('show'));
-  const arm = (ms) => { clearTimeout(timer); timer = setTimeout(dismiss, ms); };
-  arm(o.duration || (o.action ? TOAST_ACTION_MS : TOAST_MS[type]) || TOAST_MS.info);
-  // 只在真正能悬停的桌面端做「悬停暂停、移开后给一点缓冲再消失」：
-  // 触屏 tap 同样会派发 pointerenter + pointerleave，旧写法让点一下长报错提示就被重排成 1.2s 后消失
-  if(window.matchMedia && window.matchMedia('(hover:hover)').matches){
-    el.addEventListener('pointerenter', ()=>clearTimeout(timer));
-    el.addEventListener('pointerleave', ()=>{ if(!done) arm(1200); });
+  const initialMs = o.duration || (hasAction ? TOAST_ACTION_MS : TOAST_MS[type]) || TOAST_MS.info;
+  arm(initialMs);
+  if(bar){
+    try{
+      barAnim = bar.animate([{transform:'scaleX(1)'},{transform:'scaleX(0)'}], {duration: initialMs, easing:'linear', fill:'forwards'});
+    }catch(_){}
   }
+  // 悬停 / 键盘焦点落在提示上时暂停倒计时（焦点暂停让 Tab 到「撤销」的路上提示不会先消失）。
+  // pointerenter/leave 只在真正能悬停的桌面端绑：触屏 tap 也会派发它们，旧写法会把长提示压成 1.2s 后消失
+  if(window.matchMedia && window.matchMedia('(hover:hover)').matches){
+    el.addEventListener('pointerenter', ()=>{ hoverPaused = true; syncPause(); });
+    el.addEventListener('pointerleave', ()=>{ hoverPaused = false; syncPause(); });
+  }
+  el.addEventListener('focusin', ()=>{ focusPaused = true; syncPause(); });
+  el.addEventListener('focusout', (e)=>{ if(!el.contains(e.relatedTarget)){ focusPaused = false; syncPause(); } });
   return dismiss;
 }
 /* 写入失败横幅的挂载。放在这里而不是 init() 里：它与 toast 同属「全局反馈通道」，
@@ -3894,13 +4022,14 @@ function computeAllStats(){
     // 借这次遍历一并算出：总览「保留率」卡复用它，免得为一张卡再全量走一遍题库。
     const _r = retrievabilityOf(p, now);
     if(_r !== null){ rSum += _r; rCnt++; }
-    // 只统计"真实进度"：导入/云端同步可能带进来 {} 这类空条目，当待复习算会让统计虚高。
+    // 只统计"真实学习进度"：导入/云端同步可能带进来 {} 这类空条目，当待复习算会让统计虚高。
+    // 文档页刷题 = 审题/校对，只写校对记录（practiced / lastPracticeAt），不算学习进度 —— 只审过的题仍算未学。
     // 但"从没刷过"的题必须单列出来（fresh）：记忆队列会把它们全部入队（见 buildMemoryQueue），
     // 若这里只报"到期"，就会出现"待复习 0、点进记忆却有 500 题"的口径错位
-    if(!p || !(p.practiced || p.seen || p.mastered || p.srLevel || p.srNext || p.lastPracticed)){ fresh++; return; }
-    if(p.practiced || p.seen) ts++;
+    if(!p || !(p.seen || p.mastered || p.srLevel || p.srNext || p.lastPracticed)){ fresh++; return; }
+    if(p.seen) ts++;
     if(p.mastered) tm++;
-    if(p.lastPracticed && p.lastPracticed >= today0) todayDone++;   // "今日已刷"仍按推进口径，与打卡墙不是同一个问题
+    if(p.lastPracticed && p.lastPracticed >= today0) todayDone++;   // "今日已刷"只认学习动作（记忆评分 / 八股自评），文档页审题不计入
     if(p.mastered){
       // 口径统一在 effectiveNextOf（掌握题 = srNext 与「上次练习/标记掌握 + 最小间隔」取较晚者）。
       // masteredAt：手动标掌握的时间（老数据没有，只有 lastPracticed）；两者都无则时间戳落在 1970 年、
@@ -3945,7 +4074,7 @@ function renderStatsBar(){
     <div class="bar" style="display:flex">${barSegs}</div>
     <span>题目 <b data-num="tq" data-val="${tq}">${tq}</b></span><span>已看 <b data-num="ts" data-val="${ts}">${ts}</b></span><span>掌握 <b data-num="tm" data-val="${tm}">${tm}</b></span>
     ${streak>0?`<span style="color:var(--accent3-ink, var(--accent3))">${sq('var(--accent3-ink, var(--accent3))')}连续 <b data-num="streak" data-val="${streak}">${streak}</b> 天</span>`:''}
-    ${todayDone>0?`<span title="按每题「最后一次练习时间」归日：刷题模式里翻看过的题也算在内，不等于答题次数">今日已刷 <b data-num="todayDone" data-val="${todayDone}">${todayDone}</b> 题</span>`:''}
+    ${todayDone>0?`<span title="按每题「最后一次学习时间」归日（记忆评分 / 八股自评），文档页审题只记校对进度、不计入">今日已刷 <b data-num="todayDone" data-val="${todayDone}">${todayDone}</b> 题</span>`:''}
     ${due>0?`<span class="urg">${sq('var(--warn)')}记忆 <b data-num="due" data-val="${due}">${due}</b> 题待复习</span>`:''}
     ${fresh>0?`<span>${sq('var(--muted)')}未学 <b data-num="fresh" data-val="${fresh}">${fresh}</b></span>`:''}
   `;
@@ -4074,21 +4203,25 @@ function renderOverview(c){
     </div>
     <div class="ov-trend" style="background:var(--card);border:1px solid var(--line);border-radius:var(--r-panel);padding:20px;margin-top:0">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-        <span style="font-weight:600;font-size:var(--fs-base)">${ic('trend')} 刷题趋势</span>
+        <span style="font-weight:600;font-size:var(--fs-base)">${ic('trend')} 学习趋势</span>
         <div style="display:flex;gap:4px">
           <!-- 固定展示近 30 天（不再提供 7/30 切换）；默认折线，可切回柱状 -->
           <button type="button" class="btn sm ${(window._ovChartMode||'line')==='bar'?'primary':''}" id="chartBtnBar">柱状</button>
           <button type="button" class="btn sm ${(window._ovChartMode||'line')==='line'?'primary':''}" id="chartBtnLine">折线</button>
         </div>
       </div>
-      <canvas id="chartCanvas" role="img" aria-label="近 30 天刷题趋势图" style="width:100%;height:auto;border-radius:var(--r-sm);aspect-ratio:1080/260;touch-action:pan-y"></canvas>
+      <canvas id="chartCanvas" role="img" tabindex="0" aria-label="近 30 天学习趋势图（聚焦后可用左右方向键逐日查数）" style="width:100%;height:auto;border-radius:var(--r-sm);aspect-ratio:1080/260;touch-action:pan-y"></canvas>
       <!-- 图表是画布，读屏用户拿不到任何数据：同步一份逐日文本（视觉隐藏），Canvas 的 aria-label 只给摘要 -->
       <div class="sr-only" id="chartA11y"></div>
-      <div class="stat-foot"><span>口径：按每题「最后一次练习时间」归日 → 当天推进过的题量（同题当天只计一次，不是答题次数；与下方进度页的打卡热力图同源）</span></div>
+      <div class="stat-foot"><span>口径：按每题「最后一次学习时间」归日（记忆评分 / 八股自评）→ 当天推进过的题量（同题当天只计一次，不是答题次数；文档页审题只记校对进度，不计入）</span></div>
     </div>
   `;
-  // Draw chart
-  setTimeout(()=>drawChart(30, window._ovChartMode||'line'), 30);
+  // Draw chart：折线首次出现时自左向右描出（逐段显现，借鉴「七日趋势描线」）；减动效 / 柱状直接画完整图
+  setTimeout(()=>{
+    const _cm = window._ovChartMode || 'line';
+    if(_cm === 'line' && !prefersReduce()) revealChartLine();
+    else drawChart(30, _cm);
+  }, 30);
   // 数字滚动：从上次显示值滚到新值（同一会话内切换标签返回、数值未变时不重复播放）
   const lastNums = window._ovLastNums || (window._ovLastNums = {});
   const roll = (id, to, key, fmt) => {
@@ -4121,9 +4254,13 @@ function renderOverview(c){
   $('#chartBtnLine').onclick = ()=>{ window._ovChartMode='line'; $('#chartBtnLine').classList.add('primary');$('#chartBtnBar').classList.remove('primary'); drawChart(30, 'line'); };
 }
 
-function drawChart(days, mode, hoverIdx){
+let _chartRevealRaf = 0;   // 趋势图描线显现动画的帧句柄（切走 / 悬浮 / 切主题 / resize 时会被作废）
+function drawChart(days, mode, hoverIdx, reveal){
   const canvas = $('#chartCanvas'); if(!canvas) return;
   hoverIdx = Number.isInteger(hoverIdx) ? hoverIdx : -1;
+  const rev = (typeof reveal === 'number' && isFinite(reveal)) ? Math.max(0, Math.min(1, reveal)) : 1;
+  // 完整重绘（外部调用 / 悬浮 / 主题重绘 / resize）一律作废进行中的描线动画，避免两套绘制互相覆盖
+  if(rev >= 1 && _chartRevealRaf){ cancelAnimationFrame(_chartRevealRaf); _chartRevealRaf = 0; }
   try { var ctx = canvas.getContext('2d'); } catch(_){ return; }
   if(!ctx) return;
   // 逻辑尺寸按容器宽度算，backing store 再乘 DPR：原实现把 1080×260 写死在标签上、
@@ -4186,6 +4323,13 @@ function drawChart(days, mode, hoverIdx){
     ctx.fillText(Math.round(max*i/tickN), padL-35, y+3);
   }
 
+  ctx.save();
+  if(rev < 1){
+    // 描线显现：只露出从左到右已画到的那一段，网格与坐标轴先就位
+    ctx.beginPath();
+    ctx.rect(padL - 4, padT - 8, (W - padL - padR) * rev + 4, chartH + 16);
+    ctx.clip();
+  }
   if(mode==='line'){
     // 折线图
     ctx.strokeStyle=accent; ctx.lineWidth=2; ctx.lineJoin='round'; ctx.lineCap='round';
@@ -4246,6 +4390,7 @@ function drawChart(days, mode, hoverIdx){
       }
     }
   }
+  ctx.restore();
 
   // Day labels：候选 = 每 5 天 + 最后一天；从右往左按实际文字宽度剔除会重叠的标签。
   // 30 天视图在窄屏上 i=25 与 i=29 只隔 4 格，旧实现把「12/21」「12/25」叠成一团
@@ -4274,9 +4419,9 @@ function drawChart(days, mode, hoverIdx){
           const d = new Date(today0); d.setDate(d.getDate()-(days-1-i));
           return (d.getMonth()+1)+'月'+d.getDate()+'日 '+n+' 题';
         });
-        a11y.textContent = '近 '+days+' 天刷题趋势（按每道题最后一次练习时间归日）：' + active.join('，') + '。';
+        a11y.textContent = '近 '+days+' 天学习趋势（按每道题最后一次学习时间归日）：' + active.join('，') + '。';
       }
-      canvas.setAttribute('aria-label', '近 '+days+' 天刷题趋势，最高 '+max+' 题，最新一天 '+counts[days-1]+' 题。详细数据见同卡隐藏文本');
+      canvas.setAttribute('aria-label', '近 '+days+' 天学习趋势，最高 '+max+' 题，最新一天 '+counts[days-1]+' 题。详细数据见同卡隐藏文本');
     }catch(_){}
   }
 
@@ -4303,6 +4448,71 @@ function drawChart(days, mode, hoverIdx){
   }
   canvas.__chart = {days, mode, counts, padL, padR, padT, chartH, barW, W, max, today0, hover:hoverIdx};
 }
+
+/* 读出一条日期的可读文案（悬浮气泡 / 点击提示 / 键盘查数共用同一口径） */
+function chartDayAt(g, idx){
+  if(!g || idx < 0 || idx >= g.days) return null;
+  const d = new Date(g.today0);
+  d.setDate(d.getDate() - (g.days - 1 - idx));
+  const label = (d.getMonth()+1)+'月'+d.getDate()+'日';
+  return { label, text: label + ' · 学习 ' + g.counts[idx] + ' 题' };
+}
+/* 折线描线显现（借鉴「七日趋势描线」）：smoothstep 自左向右 520ms 画出整条线；
+   任一外部重绘（悬浮 / tap / 切主题 / resize / 切走）都会通过 drawChart 或 canvas 失联自动作废 */
+function revealChartLine(){
+  if(_chartRevealRaf){ cancelAnimationFrame(_chartRevealRaf); _chartRevealRaf = 0; }
+  if(prefersReduce() || (window._ovChartMode || 'line') !== 'line') return;
+  const canvas = $('#chartCanvas'); if(!canvas) return;
+  const t0 = performance.now(), DUR = 520;
+  const step = ts => {
+    _chartRevealRaf = 0;
+    const cur = $('#chartCanvas');
+    if(view !== Views.OVERVIEW || cur !== canvas || !canvas.isConnected) return;
+    const g = canvas.__chart;
+    if(g && (g.hover >= 0 || g.mode !== 'line')) return;   // 用户已交互 / 切柱状：让位给交互绘制
+    const k = Math.min(1, (ts - t0) / DUR);
+    const e = k*k*(3-2*k);
+    drawChart(30, 'line', -1, e);
+    if(k < 1) _chartRevealRaf = requestAnimationFrame(step);
+  };
+  _chartRevealRaf = requestAnimationFrame(step);
+}
+/* 键盘查数：画布可聚焦（tabindex=0），←/→/Home/End 移动准星、Enter/空格弹出当日详情、Esc 取消。
+   与鼠标悬浮 / 触屏 tap 共用 chartDayAt 与同一套命中换算，不另立口径 */
+document.addEventListener('keydown', e => {
+  const canvas = e.target && e.target.id === 'chartCanvas' ? e.target : null;
+  const c0 = canvas && canvas.__chart; if(!c0) return;
+  if(e.key === 'Escape'){
+    if(c0.hover >= 0){ e.preventDefault(); drawChart(c0.days, c0.mode, -1); }
+    return;
+  }
+  if(e.key === 'Enter' || e.key === ' '){
+    e.preventDefault();
+    const idx = c0.hover >= 0 ? c0.hover : c0.days - 1;
+    if(c0.hover !== idx) drawChart(c0.days, c0.mode, idx);
+    const rd = chartDayAt(c0, idx);
+    if(rd){ const sa = $('#srAnnounce'); if(sa) sa.textContent = rd.text; toast(rd.text); }
+    return;
+  }
+  if(e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End'){
+    if(e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    let idx = c0.hover;
+    if(e.key === 'Home') idx = 0;
+    else if(e.key === 'End') idx = c0.days - 1;
+    else if(e.key === 'ArrowLeft') idx = idx < 0 ? c0.days - 1 : Math.max(0, idx - 1);
+    else idx = idx < 0 ? 0 : Math.min(c0.days - 1, idx + 1);
+    if(idx !== c0.hover){
+      drawChart(c0.days, c0.mode, idx);
+      const rd = chartDayAt(c0, idx);
+      if(rd){ const sa = $('#srAnnounce'); if(sa) sa.textContent = rd.text; }
+    }
+  }
+});
+document.addEventListener('focusout', e => {
+  const canvas = e.target && e.target.id === 'chartCanvas' ? e.target : null;
+  if(canvas && canvas.__chart && canvas.__chart.hover >= 0) drawChart(canvas.__chart.days, canvas.__chart.mode, -1);
+});
 
 // 趋势图悬浮/点击：监听绑在 canvas 上，但 canvas 会被 renderOverview 的 innerHTML 换掉，
 // 所以用 document 上的事件委托 + 命中区换算（只处理 #chartCanvas，开销可忽略）
@@ -4345,8 +4555,8 @@ document.addEventListener('click', e => {
   if(idx < 0) return;
   _chartHoverCanvas = canvas;
   if(g.hover !== idx) drawChart(g.days, g.mode, idx);
-  const d = new Date(g.today0); d.setDate(d.getDate()-(g.days-1-idx));
-  toast((d.getMonth()+1)+'月'+d.getDate()+'日 · 刷题 '+g.counts[idx]+' 道');
+  const rd = chartDayAt(g, idx);
+  if(rd) toast(rd.text);
 }, {passive:true});
 
 // 窗口尺寸变化后重绘趋势图：原来只在渲染那一刻画一次，旋转屏幕/拖动窗口后画布被 CSS 拉伸变糊
@@ -4373,6 +4583,10 @@ function renderDocs(c){
     c.innerHTML = `
       <div class="docs-toolbar">
         <div class="dt-count" id="docsCount"></div>
+        <div class="dt-actions">
+          <button type="button" class="btn sm" id="docsImportTop" title="从 JSON / Markdown 文件导入题库">${ic('upload')} 导入题库</button>
+          <button type="button" class="btn sm primary" id="addDocBtn" title="新建一个空白文档">${ic('plus')} 添加文档</button>
+        </div>
       </div>
       <div id="docsEmptySlot"></div>
       <div class="docs-wrap"></div>`;
@@ -4380,11 +4594,15 @@ function renderDocs(c){
     // 事件委托：后续增删卡片都不需要重绑（此前每个渲染函数尾部都要 querySelectorAll + forEach 绑一遍）
     _docsWrapEl.onclick = onDocsCardClick;
     c.querySelector('#docsEmptySlot').onclick = e => { if(e.target.closest('#docsImport')) openImportPicker(); };
+    c.querySelector('#addDocBtn').onclick = openAddDocModal;
+    c.querySelector('#docsImportTop').onclick = openImportPicker;
   }
   syncDocs(c, _docsWrapEl);
 }
 // 空文档卡与正常卡的结构不同（前者没有进度条与掌握信息），形态一变就整体重建那一张
-const docForm = d => (d.questions && d.questions.length) ? 'normal' : 'empty';
+// 只有"待导入"的占位文档（种子里的空壳、非本地新建）才用紧凑的待导入卡；
+// 「添加文档」新建的空白文档（source='本地'）走普通卡，否则会被标成「待导入」误导用户
+const docForm = d => ((d.questions && d.questions.length) || d.source === '本地') ? 'normal' : 'empty';
 // 委托处理器：判定顺序 = 删除 → 刷题 → 打开文档（按钮在卡片内部，必须先判按钮再判卡片）
 function onDocsCardClick(e){
   const del = e.target.closest('[data-del-doc]');
@@ -4426,13 +4644,13 @@ function updateDocCard(el, d){
     el.querySelector('.qtitle').innerHTML = renderTitle(d.title) + ' <span style="font-size:var(--fs-xs);color:var(--warn)">（待导入）</span>';
     return;
   }
-  const seen=docSeen(d), tot=d.questions.length, dp=tot?Math.round(seen/tot*100):0;
+  const passed=docPassed(d), tot=d.questions.length, dp=tot?Math.round(passed/tot*100):0;
   const m=docMastered(d), cl=docClears(d.id);
   el.setAttribute('aria-label', `打开文档 ${d.title}`);
   el.querySelector('.qnum').textContent = tot;
   el.querySelector('.qtitle').innerHTML = renderTitle(d.title) + (cl?` <span style="font-size:var(--fs-xs);color:var(--accent)">刷过 ${cl} 次</span>`:'');
   el.querySelector('.mini > i').style.width = dp + '%';
-  el.querySelector('.pct').textContent = `${dp}% 已看（${seen}/${tot}）${m?` · ${m} 掌握`:' · 已开干'}`;
+  el.querySelector('.pct').textContent = tot ? `${dp}% 已过（${passed}/${tot}）${m?` · ${m} 掌握`:''}` : '暂无题目 · 点开添加';
 }
 function syncDocs(c, wrap){
   const totalQ = DOCS.reduce((n,d)=>n+((d.questions||[]).length),0);
@@ -4443,7 +4661,7 @@ function syncDocs(c, wrap){
   const wantEmpty = DOCS.length === 0;
   if((slot.children.length > 0) !== wantEmpty){
     slot.innerHTML = wantEmpty
-      ? `<div class="empty"><div class="big">${ic('book')}</div>题库还是空的。先导入 JSON / Markdown 题库。</div>
+      ? `<div class="empty"><div class="big">${ic('book')}</div>题库还是空的。点「添加文档」新建一个，或导入已有的 JSON / Markdown 题库。</div>
         <div style="text-align:center;margin:0 0 16px"><button type="button" class="btn primary" id="docsImport">${ic('upload')} 导入题库（JSON / Markdown）</button></div>`
       : '';
   }
@@ -4474,9 +4692,9 @@ function syncDocs(c, wrap){
 // 头部那行统计文字：整页渲染与"删除后局部更新"共用同一套算法（此前只有模板里一份，
 // 一旦要就地更新就得把这段口径抄第二遍，改一处必漏一处）
 function browseMetaText(d){
-  const seen = docSeen(d), tot = d.questions.length, dp = tot ? Math.round(seen/tot*100) : 0;
+  const passed = docPassed(d), tot = d.questions.length, dp = tot ? Math.round(passed/tot*100) : 0;
   const mastered = docMastered(d);
-  return `共 ${tot} 题 · 已看 ${seen} 题（${dp}%）${mastered?` · 掌握 ${mastered} 题`:''} · 通关 ${docClears(d.id)} 次 · 来源：${esc(d.source||'本地')}`;
+  return `共 ${tot} 题 · 已过 ${passed} 题（${dp}%）${mastered?` · 掌握 ${mastered} 题`:''} · 通关 ${docClears(d.id)} 次 · 来源：${esc(d.source||'本地')}`;
 }
 /* 单张题目卡：初始渲染与「显示更多」追加共用同一份模板。
    两条路径各写一遍的代价是 data-* 钩子迟早漂移 —— toggleAnswer / fillAnswerHtml / flipAway
@@ -4519,7 +4737,7 @@ function bindBrowseCards(cards, docId){
 function renderBrowse(c){
   const d = docById(currentDocId);
   if(!d){ view=Views.OVERVIEW; return renderContent(); }
-  const seen=docSeen(d), tot=d.questions.length, dp=tot?Math.round(seen/tot*100):0;
+  const passed=docPassed(d), tot=d.questions.length, dp=tot?Math.round(passed/tot*100):0;
   const mastered=docMastered(d);
   // 从搜索跳进来的，返回搜索结果；否则回文档列表（搜索词已被清空时也回文档列表）
   const backToSearch = browseFrom===Views.SEARCH && !!searchTerm.trim();
@@ -4642,7 +4860,14 @@ function toggleMaster(qid){
   else { delete p.masteredAt; }
   saveProgress();
   const btn = content().querySelector(`[data-master="${CSS.escape(qid)}"]`);
-  if(btn){ btn.classList.toggle('on', p.mastered); btn.setAttribute('aria-pressed', p.mastered ? 'true' : 'false'); }   // 与视觉态同步（见 OPT：仅靠颜色区分状态对读屏不可见）
+  if(btn){
+    btn.classList.toggle('on', p.mastered);
+    btn.setAttribute('aria-pressed', p.mastered ? 'true' : 'false');   // 与视觉态同步（见 OPT：仅靠颜色区分状态对读屏不可见）
+    // 借鉴「点赞」的落位回弹：点亮星标时图标轻弹一下；只动 transform，状态与统计立即生效不等动画
+    if(p.mastered && !prefersReduce() && typeof btn.animate === 'function'){
+      try{ btn.animate([{transform:'scale(1)'},{transform:'scale(1.22)',offset:.35},{transform:'scale(.94)',offset:.7},{transform:'scale(1)'}], {duration:320, easing:'cubic-bezier(.22,.61,.36,1)'}); }catch(_){}
+    }
+  }
   renderStatsBar();
 }
 // FLIP 删除动画：先把目标卡片淡出/微缩，再提交数据变更，最后对"存活卡片"按新旧位置差做反向 transform 归位
@@ -4723,8 +4948,8 @@ async function deleteQuestion(docId, qid){
       dd.questions.splice(Math.min(idx, dd.questions.length), 0, removed);
       if(oldProgress) PROGRESS[qid] = oldProgress;
       saveDocs(); saveProgress(); resetMemoryState(); renderAll();
-      toast('已撤销删除');
       if(isNativeApp() && typeof navigator.vibrate === 'function'){ try{ navigator.vibrate(8); }catch(_){} }
+      return '已撤销删除';   // 返回文案 → toast() 原地把「撤销」回执改成已恢复状态，不再另弹一条
     }}});
     // 局部更新：只摘掉那一行，不再整页重建（理由见 syncBrowseAfterDelete 的说明）
     // 顶部统计条的题目/已看/未学是缓存渲染的，局部路径不走 renderAll，必须显式刷新一次
@@ -4755,6 +4980,42 @@ document.addEventListener('visibilitychange', () => {
 // 索引先与内存数据同步重建，再异步落盘——避免"落盘完成前"窗口内新题在 QINDEX 中查不到导致刷题崩溃
 // 同时失效记忆队列缓存：否则新增/删除题目后，记忆模式最长 30 分钟看不到变化
 async function saveDocs(){ buildIndex(); markDirty(); invalidateMemQueue(); await Store.saveDocs(DOCS); }
+
+/* ---------- 添加文档弹窗 ----------
+   文档主页的「添加文档」：只建一篇空文档（标题必填、同名拦截），创建后直接进入该文档的
+   浏览页，紧接着就能用现成的「添加题目」录题；已有题库走同页工具栏的「导入题库」。 */
+function newDocId(){
+  const used = new Set(DOCS.map(d=>d.id));
+  let id;
+  do { id = 'doc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,6); } while(used.has(id));
+  return id;
+}
+function openAddDocModal(){
+  const inp = $('#newDocTitle'); if(!inp) return;
+  inp.value = '';
+  showModal($('#addDocModal'));
+  setTimeout(()=>{ try{ inp.focus(); }catch(_){} }, 50);
+}
+function submitAddDoc(){
+  const inp = $('#newDocTitle'); if(!inp) return;
+  const title = (inp.value || '').trim();
+  if(!title){ toast('请输入文档名称'); inp.focus(); return; }
+  if(DOCS.some(d=>d.title === title)){ toast(`已存在同名文档「${title}」，请换一个名称`); inp.focus(); return; }
+  const doc = { id: newDocId(), title, source: '本地', questions: [] };
+  DOCS.push(doc);
+  if(!ORDER.includes(doc.id)) ORDER.push(doc.id);
+  saveDocs();
+  Store.saveOrder(ORDER);
+  hideModal($('#addDocModal'));
+  toast(`已添加文档「${title}」`);
+  // 直接进入新文档：空文档页的引导会指向「添加题目」，省去用户再点一次卡片
+  currentDocId = doc.id;
+  browseFrom = Views.DOCS;
+  browseLimit = 200;
+  highlightQid = null;
+  view = Views.BROWSE;
+  renderAll();
+}
 
 /* ---------- 添加题目弹窗 ---------- */
 function openAddModal(docId){
@@ -4842,26 +5103,21 @@ function startPractice(scope){
   // scope 恒为文档 id：此前留了一条 `scope==='all'`（刷全部题目）的分支，但全应用的入口
   // （文档网格、浏览页、完成页「再刷一次」）都只传 docId，那个分支从未被走到过，已删。
   // 若将来真要做"刷全部"，应该连同一套进度/完成度语义一起设计，而不是在这里塞一个 flatMap。
+  // 文档页刷题 = 审题/校对：按文档原顺序过一遍，不跳过已掌握题、不按学习状态重排；
+  // 校对记录只存在 PROGRESS 的 practiced / lastPracticeAt 里，不影响 FSRS 与学习统计。
   const all = (docById(scope)||{questions:[]}).questions.map(q=>q.id);
   if(!all.length){ toast('该范围暂无题目'); return; }
-  // 标记掌握的题不再进入刷题列表（原实现只是把它们预标进 practice.practiced，题目仍逐张出现，靠用户手动翻过）
-  const order = all.filter(qid=>!(PROGRESS[qid]||{}).mastered);
-  if(!order.length){ toast('该范围的题目都已标记掌握，无需再刷'); return; }
-  // 新题（既没刷过也没看过）优先排在最前面，其余按原顺序排在后面
-  const isNew = qid => !(PROGRESS[qid]||{}).practiced && !(PROGRESS[qid]||{}).seen;
-  const newOnes = order.filter(isNew);
-  const doneOnes = order.filter(qid=>!isNew(qid));
-  const sorted = [...newOnes, ...doneOnes];
-  // 起点：有新题就从第一道新题开始；无新题则恢复上次位置（最后一道已刷题的下一题），全刷完则从头
+  const order = all.slice();
+  // 续看：从最后一道已过题的下一题开始；全部过完（或上一轮刚完成）则从头
   let startIdx = 0;
-  if(!newOnes.length && !practice.done){
-    for(let i=sorted.length-1; i>=0; i--){
-      if((PROGRESS[sorted[i]]||{}).practiced){ startIdx = i+1; break; }
+  if(!practice.done){
+    for(let i=order.length-1; i>=0; i--){
+      if((PROGRESS[order[i]]||{}).practiced){ startIdx = i+1; break; }
     }
-    if(startIdx >= sorted.length) startIdx = 0;
+    if(startIdx >= order.length) startIdx = 0;
   }
   _trophyShown = false;   // 新的一轮：让这次的"通关"能再庆祝一次（见 _trophyShown 声明处）
-  practice = { order: sorted, index:startIdx, scope, done:false, practiced:new Set(), revealed:new Set() };
+  practice = { order, index:startIdx, scope, done:false, practiced:new Set(), revealed:new Set() };
   practiceFrom = (view===Views.BROWSE) ? Views.BROWSE : Views.DOCS;   // 记录入口：退出刷题时回到原处
   view=Views.PRACTICE; renderAll();
 }
@@ -4943,7 +5199,6 @@ function renderPractice(c){
         <button type="button" class="btn" id="revealBtn"></button>
         <button type="button" class="btn" id="aiAskBtn" title="AI 深度讲解此题：校验参考答案 + 必要补充 + 追问预测">${ic('cpu')} 精讲</button>
         <button type="button" class="btn" id="editAnswerBtn" title="修改本题答案">${ic('pencil')} 编辑</button>
-        <button type="button" class="btn" id="masterBtn"></button>
         <div class="spacer"></div>
         <button type="button" class="btn" id="nextBtn"></button>
       </div>
@@ -4978,7 +5233,6 @@ function bindPractice(c){
   };
   // 「显示/隐藏答案」仍走 toggleRevealP（它本来就是局部切换，不重绘）
   w.querySelector('#revealBtn').onclick = () => { const q = pQuestion(); if(q) toggleRevealP(q.id); };
-  w.querySelector('#masterBtn').onclick = () => { const q = pQuestion(); if(q) toggleMasterP(q.id); };
   w.querySelector('#aiAskBtn').onclick = () => { const q = pQuestion(); if(q) askAI(q.id); };
   w.querySelector('#editAnswerBtn').onclick = () => {
     const q = pQuestion(); if(!q) return;
@@ -4998,14 +5252,13 @@ function bindPractice(c){
     showModal($('#editModal'));
   };
 }
-// 只写变化的字段（换题 / 标记掌握后共用）
+// 只写变化的字段（换题后）
 function paintPractice(c){
   const q = pQuestion(); if(!q) return;
   const w = _pracWrap;
   // 先取消上一次的飞出动画：不取消的话卡片会停在飞出状态（fill:'forwards'）
   if(_pracFlyAnim){ try{ _pracFlyAnim.cancel(); }catch(_){ } _pracFlyAnim = null; }
   const tot = practice.order.length, idx = practice.index+1;
-  const p = PROGRESS[q.id]||{};
   const docId = QDOC.get(q.id);
   const doc = docId ? DINDEX.get(docId) : null;
   const atLast = practice.index === tot-1;
@@ -5029,7 +5282,7 @@ function paintPractice(c){
     w.querySelector('#pracAiSlot').innerHTML = renderAIBlock(q.id);
   }
   w.querySelector('#pAnswerArea').classList.toggle('show', revealed);
-  // 六个按钮的可变部分（禁用态与文案）
+  // 五个按钮的可变部分（禁用态与文案）
   const prev = w.querySelector('#prevBtn');
   const prevOff = practice.index===0;
   prev.disabled = prevOff;
@@ -5038,9 +5291,6 @@ function paintPractice(c){
   const rv = w.querySelector('#revealBtn');
   rv.className = 'btn' + (revealed ? '' : ' primary');
   rv.innerHTML = revealed ? ic('eyeoff')+' 隐藏答案' : ic('eye')+' 显示答案';
-  const mb = w.querySelector('#masterBtn');
-  mb.className = 'btn' + (p.mastered ? ' primary' : '');
-  mb.innerHTML = p.mastered ? ic('star')+' 掌握' : ic('star')+' 标记掌握';
   const nx = w.querySelector('#nextBtn');
   const nxOff = atLast && !canComplete;
   nx.className = 'btn' + (atLast ? ' primary' : '');
@@ -5070,30 +5320,15 @@ function renderDone(c){
   // 渲染函数里重复触发庆祝会变成"凭空又放一遍礼炮"（见 _trophyShown 声明处的说明）
   if(!_trophyShown){ _trophyShown = true; celebrateTrophy(); }
 }
-function toggleMasterP(qid){
-  if(blockedByWriteFault('标记掌握')) return;   // 与记忆评分同一口径，见 blockedByWriteFault
-  const p = PROGRESS[qid] || (PROGRESS[qid]={seen:false,mastered:false});
-  p.mastered = !p.mastered;
-  // 同 toggleMaster：不写 lastPracticed（打卡统计口径），标记时间存 masteredAt
-  if(p.mastered){ p.seen=true; p.masteredAt = Date.now(); celebrateConfetti({count:100}); } else { delete p.masteredAt; }
-  saveProgress();
-  // 局部更新：只改那颗按钮与顶部统计条（整页重建会丢掉已展开的答案与 AI 讲解块，也白建一页 DOM）
-  if(view === Views.PRACTICE && _pracWrap){
-    const mb = _pracWrap.querySelector('#masterBtn');
-    if(mb){ mb.className = 'btn' + (p.mastered ? ' primary' : ''); mb.innerHTML = p.mastered ? ic('star')+' 掌握' : ic('star')+' 标记掌握'; }
-    renderStatsBar();
-  } else {
-    renderAll();
-  }
-}
-// 刷题里"刷过这道题"：离开该题（上一题/下一题）时标记，作为通关门槛
+// 文档页刷题 = 审题/校对：离开该题时只记校对进度（practiced / lastPracticeAt），
+// 不写 lastPracticed / seen / mastered，也不动 FSRS —— 学习统计与记忆排期完全不受它影响。
 function markPracticed(qid){
   if(!practice.practiced) practice.practiced = new Set();
   practice.practiced.add(qid);
-  const p = PROGRESS[qid] || (PROGRESS[qid]={seen:false,mastered:false});
-  p.practiced = true; p.lastPracticed = Date.now(); saveProgress();
+  const p = PROGRESS[qid] || (PROGRESS[qid]={});
+  p.practiced = true; p.lastPracticeAt = Date.now(); saveProgress();
 }
-// 刷题里的"显示/隐藏答案"只在本次会话内生效，不污染"已看"进度，也不影响通关
+// 刷题里的"显示/隐藏答案"只在本次会话内生效，不写校对进度，也不影响通关
 function toggleRevealP(qid){
   if(!practice.revealed) practice.revealed = new Set();
   if(practice.revealed.has(qid)) practice.revealed.delete(qid);
@@ -5687,7 +5922,7 @@ function renderHotDone(c){
 let _memWrap = null;      // 答题卡骨架（.feature-wrap）的引用
 let _memCardQid = null;   // 卡面当前显示哪道题：题面/答案/AI 块只在换题时重写，避免打断正在进行的流式写回
 let _memFlyAnim = null;   // 飞出动画的引用：节点复用后必须显式取消，它带 fill:'forwards'，会把卡片钉在飞出状态
-/* ---------- 记忆模式头部：可提取性 / 欠账构成 / 分段进度（都是纯字符串，方便冒烟单测） ---------- */
+/* ---------- 记忆模式头部：可提取性 R 与欠账语气（纯字符串，方便冒烟单测） ---------- */
 // R 的读数与语气：无数据给占位而不是 0%/100%（见 retrievabilityOf 的说明）。
 // 未展开答案时只给数字不给色：那时用户还没作答，抢先染色等于评判一个没发生的行为
 function memRHtml(r, flipped){
@@ -5895,8 +6130,10 @@ function paintMemoryCard(c){
   // 头部：进度 / 距上次 / 队列最久欠
   const lastInterval = p.interval || 0;
   const tot = memory.queue.length, idx = memory.index+1;
-  // 「距上次」应该是真实经过的天数，而不是上次排程出来的间隔
-  const sinceLastDays = p.lastPracticed ? Math.max(0, Math.round((Date.now()-p.lastPracticed)/86400000)) : 0;
+  // 「距上次」应该是真实经过的天数：优先 FSRS 自己的上次复习时间（与 R 同口径），
+  // 老记录才回退 lastPracticed —— 八股自评等会更新 lastPracticed，不能拿它当"上次复习"
+  const lastReview = (p.fsrs && p.fsrs.last) || p.lastPracticed || 0;
+  const sinceLastDays = lastReview ? Math.max(0, Math.round((Date.now()-lastReview)/86400000)) : 0;
   // 队列构建时已算好（见 buildMemoryQueue）；兼容没有该字段的旧快照，兜底再算一次
   const maxOverdue = typeof memory.queue.maxOverdue === 'number' ? memory.queue.maxOverdue : memory.queue.reduce((m,it)=>Math.max(m,it.overdue||0),0);
   w.querySelector('.pmeta').innerHTML = `<span>${item.mastered?sq('var(--good)')+'复查':sq('var(--accent)')+'记忆'} · ${renderTitle(d.title)}</span>
@@ -5959,8 +6196,9 @@ function buildAnalyticsData(){
     qs.forEach(q=>{
       const p = PROGRESS[q.id]||{};
       // lastPracticed 必须算进来：八股自评（mockGrade）只在第一次评分时写这两个字段中的一个，
-      // 漏掉它会让"热力图里算过的题，在进度页和导出 CSV 里整条不见"
-      if(!(p.seen||p.mastered||p.practiced||p.srLevel||p.srNext||p.lastPracticed)) return;
+      // 漏掉它会让"热力图里算过的题，在进度页和导出 CSV 里整条不见"；
+      // 文档页刷题只记校对进度（practiced / lastPracticeAt），不属于学习进度，不在此列。
+      if(!(p.seen||p.mastered||p.srLevel||p.srNext||p.lastPracticed)) return;
       const mastered = !!p.mastered;
       const lv = levelOf(p);   // 与记忆页进度条同口径（M 由 mastered 派生），CSV / 复制报告也跟着走
       const next = p.srNext||0;
@@ -7447,6 +7685,16 @@ function searchIndex(){
   _searchIndex = items;
   return items;
 }
+let _searchSel = -1;   // 搜索结果键盘高亮行（-1 = 未选中）；查询词变化 / 离开搜索页时重置
+function paintSearchSel(){
+  const c = content(); if(!c) return;
+  const items = Array.from(c.querySelectorAll('.sr-item[data-jump]'));
+  if(!items.length){ _searchSel = -1; return; }
+  if(_searchSel >= items.length) _searchSel = items.length - 1;
+  items.forEach((el, i) => el.classList.toggle('sel', i === _searchSel));
+  const cur = items[_searchSel];
+  if(cur && cur.scrollIntoView){ try{ cur.scrollIntoView({block:'nearest'}); }catch(_){} }
+}
 function renderSearch(c){
   const term = searchTerm.trim().toLowerCase();
   if(!term){ view=Views.OVERVIEW; return renderContent(); }
@@ -7499,8 +7747,10 @@ function renderSearch(c){
       }
     }
     const qid=el.dataset.jump; const docId = QDOC.get(qid);
+    _searchSel = -1;
     if(docId){ browseFrom=Views.SEARCH; browseLimit = 200; currentDocId=docId; highlightQid=qid; view=Views.BROWSE; renderAll(); }
   });
+  if(_searchSel >= 0) paintSearchSel();
 }
 
 /* =========================================================
@@ -7621,6 +7871,7 @@ function renderAll(){
   // 若先按旧 view 写 sessionStorage 与播报，就会留下"上次视图指向一个不存在的页"的脏值
   renderContent();
   const viewChanged = _persistedView !== view;
+  if(view !== Views.SEARCH && _searchSel >= 0) _searchSel = -1;   // 离开搜索页：键盘高亮不跨页残留
   if(viewChanged){
     // 上一行注释说过：这里必须在 renderContent 之后写，否则会把“指向一个已不存在的页”的脏视图落盘
     safeLocalSet('lastView', view);
@@ -7707,6 +7958,7 @@ searchInput.oninput = () => {
   clearTimeout(_searchTimer);
   _searchTimer = setTimeout(() => {
     searchTerm = searchInput.value;
+    _searchSel = -1;   // 查询词变了：旧的键盘高亮行不再对应同一条结果
     if(searchTerm.trim()){
       view=Views.SEARCH;
     }
@@ -7721,6 +7973,283 @@ searchInput.oninput = () => {
 /* 注：浅底主题的 muted / faint 已按 WCAG AA（对 --bg 与 --panel 都 ≥4.5:1）校过 ——
    这两个色用在 9~10px 的小字（热力图坐标、图表轴标签、搜索占位符）与记忆卡答案正文上，
    是最不该低对比度的地方。改这两个值时请重新核对，别再压回"看着柔和"的浅灰。 */
+/* ============ 天气主题：数据与配色 ============
+   不是一套固定配色，而是按「当前位置今天的天气」在 7 类天象间切换：
+   晴（分昼夜）/ 多云 / 阴 / 雾 / 雨 / 雪 / 雷雨。每类有独立调色板 + Canvas 特效（画法在引擎区 drawWeather）。
+   数据源 Open-Meteo（api.open-meteo.com/v1/forecast，免费、无 Key、CORS；数据 CC BY 4.0，
+   卡片 title 里带署名）。定位优先 navigator.geolocation（Capacitor 壳会代为申请系统定位权限），
+   拒绝 / 超时 / 不可用时回退 IP 定位（多家轮询、免权限）；都失败就沿用上次缓存或默认「多云」。
+   缓存写 localStorage（learnAppWeather_v1）：跨重启保留，3 小时内不重复请求。
+   天气缓存在解析期就读一次（首帧配色不能闪），所以这一整段必须定义在 THEME_SPEC 与 getTheme 之前。 */
+const WX_CACHE_KEY = 'learnAppWeather_v1';
+const WX_TTL_MS = 3 * 60 * 60 * 1000;
+const WX_IP_PROVIDERS = [
+  'https://ipwho.is/',
+  'https://get.geojs.io/v1/ip/geo.json',
+  'https://ipapi.co/json/'
+];
+const WX_CATS = {
+  sun:     { short:'晴' },
+  partly:  { short:'多云' },
+  cloudy:  { short:'阴' },
+  fog:     { short:'雾' },
+  rain:    { short:'雨' },
+  snow:    { short:'雪' },
+  thunder: { short:'雷雨' }
+};
+/* 每个变体一套完整色板（与 THEME_SPEC.colors 同构）。浅底两套（晴 / 多云）的 muted/faint/good/warn/bad
+   与 accent（白字按钮）都按 WCAG AA 校过，深底同理；改色值请重新核对对比度。 */
+const WX_PALETTES = {
+  // 晴（白天）：亮天光 + 暖日色（浅底）
+  sun: {
+    bg:'#e9f1f7',bg2:'#dfe9f2',panel:'#f7fbfd',panel2:'#ffffff',card:'#f7fbfd',line:'#cfdce7',line2:'#b8cadb',
+    text:'#142534',muted:'#476074',faint:'#526779',accent:'#b45309',accent2:'#2a72a8',accent3:'#b0461f',
+    good:'#2b7340',warn:'#8a5a00',bad:'#a82f2f'
+  },
+  // 晴夜：深蓝夜空 + 月白暖金
+  sunNight: {
+    bg:'#0f1726',bg2:'#131d30',panel:'#182338',panel2:'#1e2b44',card:'#182338',line:'#28364f',line2:'#36486a',
+    text:'#e6ecf5',muted:'#a9b7cc',faint:'#8f9eb8',accent:'#f0c368',accent2:'#7cb8e0',accent3:'#c9a86b',
+    good:'#8ac49a',warn:'#e6c384',bad:'#e07b82'
+  },
+  // 多云：浅冷灰蓝天光（浅底）
+  partly: {
+    bg:'#e6edf2',bg2:'#dce5ec',panel:'#f4f8fa',panel2:'#fbfdfe',card:'#f4f8fa',line:'#ccd8e1',line2:'#b4c5d2',
+    text:'#1b2a36',muted:'#486073',faint:'#556b7d',accent:'#38749c',accent2:'#9a6412',accent3:'#7a5a2e',
+    good:'#2b7340',warn:'#8a5a00',bad:'#a82f2f'
+  },
+  // 阴：压低的石板灰
+  cloudy: {
+    bg:'#161a21',bg2:'#1b2029',panel:'#202632',panel2:'#272e3c',card:'#202632',line:'#303947',line2:'#405066',
+    text:'#e2e7ef',muted:'#a4aebf',faint:'#8b96aa',accent:'#9fb3cc',accent2:'#c9b58a',accent3:'#7f9bb8',
+    good:'#8ac49a',warn:'#e6c384',bad:'#e07b82'
+  },
+  // 雾：低对比灰绿
+  fog: {
+    bg:'#16191a',bg2:'#1b2021',panel:'#202627',panel2:'#272f30',card:'#202627',line:'#313a3b',line2:'#42504f',
+    text:'#e2e8e6',muted:'#a6b3af',faint:'#8e9d98',accent:'#a9c1b8',accent2:'#c9b58a',accent3:'#8faaa0',
+    good:'#8ac49a',warn:'#e6c384',bad:'#e07b82'
+  },
+  // 雨：雨夜青蓝
+  rain: {
+    bg:'#0d161f',bg2:'#111d29',panel:'#152433',panel2:'#1b2e40',card:'#152433',line:'#273b50',line2:'#34506d',
+    text:'#dfeaf2',muted:'#9eb6c9',faint:'#86a0b5',accent:'#6cb6d9',accent2:'#8f9fd6',accent3:'#cfe3e6',
+    good:'#7fbf8f',warn:'#e6c384',bad:'#e07b82'
+  },
+  // 雪：偏亮的冷钢蓝夜色（与「雨」的深青蓝拉开层次，白雪花/云才站得住）
+  snow: {
+    bg:'#1a2838',bg2:'#1f3043',panel:'#243a4f',panel2:'#2b455e',card:'#243a4f',line:'#36516b',line2:'#466788',
+    text:'#eaf2fa',muted:'#b3c7da',faint:'#9bb2c8',accent:'#bfe3ff',accent2:'#d8e8f6',accent3:'#a8c6e0',
+    good:'#8ac49a',warn:'#e6c384',bad:'#e07b82'
+  },
+  // 雷雨：紫黑夜幕 + 亮紫电光
+  thunder: {
+    bg:'#0f0e19',bg2:'#141322',panel:'#1a182c',panel2:'#221f39',card:'#1a182c',line:'#2d2a48',line2:'#403a66',
+    text:'#e8e5f5',muted:'#b0a9cd',faint:'#958eb5',accent:'#b9a3ff',accent2:'#f0c04a',accent3:'#7dd3fc',
+    good:'#8ac49a',warn:'#e6c384',bad:'#e07b82'
+  }
+};
+let _wx = null;        // 当前天气快照：{ cat, isDay, code, temp, tmax, tmin, city, lat, lon, at }
+let _wxReq = null;     // 在途刷新（同一时刻只跑一次）
+function wxLoadCache(){
+  try{
+    const o = JSON.parse(safeLocalGet(WX_CACHE_KEY, '') || 'null');
+    if(o && typeof o === 'object' && WX_CATS[o.cat]){
+      const num = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+      _wx = {
+        cat: o.cat, isDay: o.isDay !== false, code: Number(o.code) || 0,
+        temp: num(o.temp), tmax: num(o.tmax), tmin: num(o.tmin),
+        city: typeof o.city === 'string' ? o.city : '',
+        lat: num(o.lat), lon: num(o.lon), at: Number(o.at) || 0
+      };
+    }
+  }catch(e){ warnSilent('读取天气缓存失败', e); _wx = null; }
+}
+function wxCat(){ return (_wx && WX_CATS[_wx.cat]) ? _wx.cat : 'partly'; }
+function wxIsDay(){ return _wx ? _wx.isDay !== false : true; }
+function wxVariant(){ const c = wxCat(); return (c === 'sun' && !wxIsDay()) ? 'sunNight' : c; }
+function wxPalette(){ return WX_PALETTES[wxVariant()] || WX_PALETTES.partly; }
+function wxHasData(){ return !!(_wx && _wx.at); }
+function wxFresh(){
+  if(!wxHasData()) return false;
+  const age = Date.now() - _wx.at;
+  return age >= 0 && age < WX_TTL_MS;
+}
+function wxShortLabel(){ const c = wxCat(); return (c === 'sun' && !wxIsDay()) ? '晴夜' : (WX_CATS[c] || WX_CATS.partly).short; }
+function wxThemeName(){ return '天气·' + wxShortLabel(); }
+function wxDetailLabel(){
+  if(!_wx) return '';
+  let s = wxShortLabel();
+  if(typeof _wx.temp === 'number') s += ' ' + Math.round(_wx.temp) + '°';
+  if(typeof _wx.tmin === 'number' && typeof _wx.tmax === 'number') s += ' ' + Math.round(_wx.tmin) + '~' + Math.round(_wx.tmax) + '°';
+  if(_wx.city) s += ' · ' + _wx.city;
+  return s;
+}
+/* WMO 天气代码 → 天象类别（对照 Open-Meteo 文档的 WMO Weather interpretation codes）：
+   0/1 晴、2 多云、3 阴、45/48 雾、51~67 与 80~82 雨、71~77 与 85/86 雪、95~99 雷雨 */
+function wxCatOfCode(code){
+  const c = Number(code);
+  if(!isFinite(c)) return 'cloudy';
+  if(c === 0 || c === 1) return 'sun';
+  if(c === 2) return 'partly';
+  if(c === 3) return 'cloudy';
+  if(c === 45 || c === 48) return 'fog';
+  if((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+  if((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+  if(c === 95 || c === 96 || c === 99) return 'thunder';
+  return 'cloudy';
+}
+function wxUpdateCard(){
+  try{
+    const card = document.querySelector('#themeGrid .theme-card[data-theme="weather"]');
+    if(!card) return;
+    const nm = card.querySelector('.tc-name');
+    if(nm) nm.textContent = wxThemeName();
+    const d = wxDetailLabel();
+    card.title = d ? (d + ' · 数据 Open-Meteo · 点击刷新') : '天气主题（点击获取当地天气）';
+  }catch(e){ warnSilent('更新天气主题卡失败', e); }
+}
+/* 带超时的 JSON 请求。AbortController 不可用时退化为不带信号（超时由外层 Promise 语义之外的场景兜底，
+   正常浏览器 / WebView 都有 AbortController）。 */
+async function wxFetchJson(url, ms){
+  let ctrl = null, timer = null;
+  try{ if(typeof AbortController === 'function') ctrl = new AbortController(); }catch(_){ ctrl = null; }
+  if(ctrl) timer = setTimeout(() => { try{ ctrl.abort(); }catch(_){} }, ms || 8000);
+  try{
+    const resp = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+    if(!resp || !resp.ok) throw new Error('HTTP ' + (resp ? resp.status : '?'));
+    return await resp.json();
+  } finally {
+    if(timer){ try{ clearTimeout(timer); }catch(_){} }
+  }
+}
+/* 精确定位：浏览器 / WebView 的 Geolocation。不使用高精度（省电、粗定位够天气用）；
+   超时或拒绝都 resolve(null)，由调用方回退 IP 定位。 */
+function wxLocateGPS(){
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = v => { if(!done){ done = true; resolve(v); } };
+    let geo = null;
+    try{ geo = (navigator && navigator.geolocation) || null; }catch(_){ geo = null; }
+    if(!geo || typeof geo.getCurrentPosition !== 'function'){ finish(null); return; }
+    let timer = null;
+    try{
+      timer = setTimeout(() => { finish(null); }, 9000);
+      geo.getCurrentPosition(
+        (pos) => {
+          if(timer){ try{ clearTimeout(timer); }catch(_){} timer = null; }
+          const c = pos && pos.coords;
+          const lat = c ? Number(c.latitude) : NaN, lon = c ? Number(c.longitude) : NaN;
+          finish(isFinite(lat) && isFinite(lon) ? { lat: lat, lon: lon, city: '' } : null);
+        },
+        () => {
+          if(timer){ try{ clearTimeout(timer); }catch(_){} timer = null; }
+          finish(null);
+        },
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 1800000 }
+      );
+    }catch(_){ if(timer){ try{ clearTimeout(timer); }catch(_){} } finish(null); }
+  });
+}
+/* IP 定位兜底（免权限、只到城市级）：double-click 打开（file://）或用户拒绝定位时仍能拿到天气。
+   三家并发请求、先到先得（串行等待最坏要三家超时相加，弱网下要等十几秒才报失败）；全失败返回 null。 */
+async function wxLocateByIP(){
+  const tasks = WX_IP_PROVIDERS.map(url => wxFetchJson(url, 5000).then(o => {
+    if(!o) throw new Error('空响应');
+    const lat = Number(o.latitude), lon = Number(o.longitude);
+    if(!(isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) throw new Error('坐标非法');
+    return { lat: lat, lon: lon, city: typeof o.city === 'string' ? o.city : '' };
+  }).catch(e => { warnSilent('IP 定位失败（' + url + '）', e); return null; }));
+  return await new Promise(resolve => {
+    let left = tasks.length, done = false;
+    if(!left){ resolve(null); return; }
+    tasks.forEach(p => p.then(r => {
+      if(done) return;
+      if(r){ done = true; resolve(r); return; }
+      if(--left === 0){ done = true; resolve(null); }
+    }));
+  });
+}
+async function wxFetchWeather(lat, lon){
+  const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(Number(lat).toFixed(4))
+    + '&longitude=' + encodeURIComponent(Number(lon).toFixed(4))
+    + '&current=weather_code,is_day,temperature_2m'
+    + '&daily=weather_code,temperature_2m_max,temperature_2m_min'
+    + '&timezone=auto&forecast_days=1';
+  return await wxFetchJson(url, 9000);
+}
+function wxApplyData(data, loc){
+  const cur = (data && data.current) || null;
+  const daily = (data && data.daily) || null;
+  let code = NaN;
+  if(cur && cur.weather_code != null) code = Number(cur.weather_code);
+  if(!isFinite(code) && daily && Array.isArray(daily.weather_code) && daily.weather_code.length) code = Number(daily.weather_code[0]);
+  if(!isFinite(code)) return false;
+  const cat = wxCatOfCode(code);
+  const hour = new Date().getHours();
+  const isDay = (cur && cur.is_day != null) ? !!Number(cur.is_day) : (hour >= 6 && hour < 19);
+  const num = v => (v == null || v === '' || !isFinite(Number(v))) ? null : Number(v);
+  const tmaxArr = daily && Array.isArray(daily.temperature_2m_max) ? daily.temperature_2m_max : [];
+  const tminArr = daily && Array.isArray(daily.temperature_2m_min) ? daily.temperature_2m_min : [];
+  const prev = wxVariant();
+  _wx = {
+    cat: cat, isDay: isDay, code: code,
+    temp: cur ? num(cur.temperature_2m) : null,
+    tmax: num(tmaxArr[0]), tmin: num(tminArr[0]),
+    city: (loc && typeof loc.city === 'string') ? loc.city : '',
+    lat: (loc && isFinite(loc.lat)) ? Number(loc.lat) : null,
+    lon: (loc && isFinite(loc.lon)) ? Number(loc.lon) : null,
+    at: Date.now()
+  };
+  safeLocalSet(WX_CACHE_KEY, JSON.stringify(_wx));
+  wxUpdateCard();
+  // 天象 / 昼夜变了才换色板和重播种；温度更新不必重放换肤动画
+  if(currentTheme === 'weather' && wxVariant() !== prev){
+    themeFadeOnce(() => { try{ applyTheme('weather'); }catch(e){ warnSilent('应用天气配色失败', e); } });
+  }
+  return true;
+}
+/* 定位 → 取天气 → 应用。同一时刻只跑一次；任何失败都不抛（返回 false），不打断其它功能。 */
+function refreshWeather(){
+  if(_wxReq) return _wxReq;
+  const task = (async () => {
+    try{
+      // 明确离线时不空等定位与三路网络超时：直接失败，让调用方立刻给出「默认效果 / 沿用缓存」的提示
+      if(typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('离线状态');
+      let loc = await wxLocateGPS();
+      if(!loc) loc = await wxLocateByIP();
+      if(!loc) throw new Error('无法获取位置');
+      const data = await wxFetchWeather(loc.lat, loc.lon);
+      return wxApplyData(data, loc);
+    }catch(e){
+      warnSilent('天气获取失败', e);
+      return false;
+    }
+  })();
+  _wxReq = task;
+  task.then(() => { if(_wxReq === task) _wxReq = null; }, () => { if(_wxReq === task) _wxReq = null; });
+  return task;
+}
+/* 用户点了天气主题卡：没有缓存 / 过期，或再次点击（手动刷新）时才联网 */
+function wxAfterPick(force){
+  if(!force && wxFresh()) return;
+  if(_wxReq) return;
+  refreshWeather().then(ok => {
+    if(currentTheme !== 'weather') return;   // 等待期间已切去别的主题：不弹过期的天气提示打扰
+    if(ok) toast('天气已更新：' + (wxDetailLabel() || wxShortLabel()));
+    // 失败按提示类型给色：取不到新天气时是警告（橙），刷新失败但沿用旧缓存时是错误（红）
+    else toast(wxHasData() ? '天气刷新失败，继续使用上次的天气' : '没能获取天气，先用默认效果（多云）',
+               { type: wxHasData() ? 'error' : 'warn' });
+  });
+}
+/* 启动时：正用着天气主题且缓存过期，就在后台刷新一次（不弹提示，成功则平滑换到新天象） */
+function wxInitRefresh(){
+  if(currentTheme !== 'weather') return;
+  if(wxFresh()) return;
+  refreshWeather();
+}
+wxLoadCache();
+
 /* ============ 主题系统：单一数据源 ============
    同一套主题此前分散在四处：色板（THEMES）、元数据（THEME_CONFIG）、
    CSS 动效（CSS_FX）、body 背景渐变（BODY_BG_MAP）。要加一个主题得改四个地方，
@@ -7728,30 +8257,32 @@ searchInput.oninput = () => {
    漏背景渐变则页面底色与卡片不搭（不报错，只能靠肉眼发现）。
    这里合并成唯一数据源：加主题只写一处，下面的派生代码负责补齐其余三张表，
    其余代码的读取路径完全不变（仍是 THEMES[id] / THEME_CONFIG[id] / CSS_FX[id] / BODY_BG_MAP[id]）。
-  注：CSS 动效只有 songxing（星雾 + 流星）需要，其余主题的光效全部由 CSS 变量 + Canvas 引擎负责，
-  因此只有它带 cssFx 字段。 */
+  注：内置主题现已不用 cssFx（原先只有松星的星雾 + 流星走它，已随松星一起下线）；
+  该派生表与读取路径保留，其余主题的光效全部由 CSS 变量 + Canvas 引擎负责。 */
 const THEME_SPEC = {
-  /* 主题集：11 套 + 自定义背景图，**每套一个独立机制**（判断留删看机制，不看色温 —— 这条踩过）：
+  /* 主题集：10 套 + 自定义背景图，**每套一个独立机制**（判断留删看机制，不看色温 —— 这条踩过）：
        斜光   丁达尔光束（光锥 + 锥内浮尘）
        粒子   星链成网（近距连线）
-       松星   两色星点缓慢漂移
        星河   螺旋星流（极坐标外涌 + 差速旋转）
        绢     斜纹织物 + 大面积高光斜掠        ← 浅色
        云海   FBM 云 + 透视压缩 + 地平线       ← 浅色
        霜原   冰晶自边缘生长 + 冰面反光
        极光   绿→青→紫的光幕缓慢飘移
-       波纹   同心水波环（时间驱动，不依赖粒子）
        流萤   萤火虫横向游走 + 呼吸明灭
        余烬   底部升起的暖橙火星（上飘 + 闪灭）
+       天气   按当地天象切换 7 类（晴昼/晴夜·多云·阴·雾·雨·雪·雷雨）：太阳射线/弯月星点/流云/雾带/雨丝涟漪/飘雪/闪电
      2026-10 下线四套（雨窗 / 垂帘 / 年轮 / 默片）：四套都是 WebGL2"物理型"，反复重做多轮
      仍达不到真实材质的观感，当前代码里已不存在，也就没有别名可映射。
+     2026-12 下线两套：松星（两色星点 + CSS 流星）→ 并入「星河」（同是深色星夜，别名 night）；
+     波纹（同心水波环）→ 并入「粒子」（同是冷调深空，别名 particle）。试做过「网点」「字符」
+     两套替补，观感不合适也已撤掉，名额就空着，不再硬凑。
      命名一律用"画面里能看到的现象"，不再用配色出处（原来的"北欧""复古"其实都是在说出处）。
      配色来源（GitHub 高星开源配色体系，或本项目自研，再按变量语义适配）：
        sunset 斜光 ← Kanagawa │ particle 粒子 ← 现代深空青紫（Linear/Vercel 风）
-       paper  绢 ← Flexoki（象牙纸）│ night 星河 ← Ayu Mirage │ songxing 松星 ← 自研
+       paper  绢 ← Flexoki（象牙纸）│ night 星河 ← Ayu Mirage
        nord   霜原 ← Nord（压冷压暗）│ ziliang 云海 ← 自研
      主题 id 保持不变（改的是名字与机制）→ 老存档的偏好不需要迁移；
-     真正删掉的旧配色 id（13 个）全部登记在 THEME_ALIAS 里就近映射，
+     真正删掉的旧配色 id（15 个：原有 13 个 + 松星 / 波纹）全部登记在 THEME_ALIAS 里就近映射，
      不会因为解析不到而退回「跟随系统深浅」。
      另有三条与主题绑定的"手感"：缩略图签名（SWATCH_SIG + .sig-*）、评分爆发形态（BURST_STYLE）、
      评分音色（TONE_STYLE）—— 前者在主题选择器那段，后两者在 burstParticles 区（爆发在上、音色在下），
@@ -7825,12 +8356,6 @@ const THEME_SPEC = {
       light:[-0.45,-0.55],
     },
   },
-  songxing: {
-    group:'canvas', name:'松星', canvas:'songxing',
-    colors:{bg:'#17131f',bg2:'#1d1829',panel:'#221c30',panel2:'#2a2239',card:'#221c30',line:'#322a44',line2:'#443a5c',text:'#e0daf0',muted:'#a89ec6',faint:'#8a80ad',accent:'#a49ad8',accent2:'#c4b3e6',accent3:'#cfa869',good:'#85c39a',warn:'#cfa869',bad:'#d98a86'},
-    bodyBg:`radial-gradient(1200px 700px at 25% 10%, #a49ad81a 0%, transparent 50%), radial-gradient(1000px 600px at 75% 5%, #cfa86912 0%, transparent 50%), var(--bg)`,
-    cssFx:`@keyframes sxNebA{0%,100%{opacity:.65}50%{opacity:1}}@keyframes sxNebB{0%,100%{opacity:1}50%{opacity:.55}}body::before{content:'';position:fixed;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 1200px 800px at 20% 15%,rgba(124,93,250,.15),transparent 55%),radial-gradient(ellipse 1000px 700px at 75% 30%,rgba(168,139,250,.10),transparent 55%),radial-gradient(ellipse 900px 650px at 50% 85%,rgba(212,168,84,.08),transparent 60%);animation:sxNebA 20s ease-in-out infinite}body::after{content:'';position:fixed;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 750px 350px at 35% 40%,rgba(216,208,240,.09),transparent 60%),radial-gradient(ellipse 700px 320px at 60% 55%,rgba(212,168,84,.1),transparent 60%);animation:sxNebB 24s ease-in-out infinite}.app::before{content:'';position:fixed;top:6%;right:8%;width:100px;height:1.5px;border-radius:1px;background:linear-gradient(90deg,rgba(224,208,255,.75),rgba(224,208,255,.2),transparent);pointer-events:none;z-index:0;opacity:0;transform-origin:0% 50%;animation:sxShoot3 12s linear infinite 2s}.main::after{content:'';position:fixed;top:18%;right:2%;width:90px;height:1.5px;border-radius:1px;background:linear-gradient(90deg,rgba(212,168,84,.7),rgba(212,168,84,.15),transparent);pointer-events:none;z-index:0;opacity:0;transform-origin:0% 50%;animation:sxShoot4 14s linear infinite 6s}.app::after{content:'';position:fixed;top:14%;right:45%;width:80px;height:1.5px;border-radius:1px;background:linear-gradient(90deg,rgba(180,160,255,.65),rgba(180,160,255,.2),transparent);pointer-events:none;z-index:0;opacity:0;transform-origin:0% 50%;animation:sxShoot5 11s linear infinite 4s}.main::before{content:'';position:fixed;top:22%;right:55%;width:70px;height:1.5px;border-radius:1px;background:linear-gradient(90deg,rgba(255,200,130,.65),rgba(255,200,130,.2),transparent);pointer-events:none;z-index:0;opacity:0;transform-origin:0% 50%;animation:sxShoot6 13s linear infinite 7s}.content::before{content:'';position:fixed;top:2%;right:0;width:120px;height:2px;border-radius:1px;background:linear-gradient(90deg,rgba(255,224,160,.8),rgba(255,224,160,.3),transparent);pointer-events:none;z-index:0;opacity:0;transform-origin:100% 50%;animation:sxShoot1 11s linear infinite}.content::after{content:'';position:fixed;top:10%;right:0;width:100px;height:1.5px;border-radius:1px;background:linear-gradient(90deg,rgba(168,139,250,.7),rgba(168,139,250,.25),transparent);pointer-events:none;z-index:0;opacity:0;transform-origin:100% 50%;animation:sxShoot2 13s linear infinite 3s}@keyframes sxShoot3{0%{transform:rotate(-38deg) translateX(0);opacity:0}1%{opacity:.9}6%{transform:rotate(-38deg) translateX(-115vw);opacity:.55}10%{transform:rotate(-38deg) translateX(-115vw);opacity:.06}15%{opacity:0}100%{transform:rotate(-38deg) translateX(-115vw);opacity:0}}@keyframes sxShoot4{0%{transform:rotate(-32deg) translateX(0);opacity:0}1%{opacity:.85}5.5%{transform:rotate(-32deg) translateX(-105vw);opacity:.5}9%{transform:rotate(-32deg) translateX(-105vw);opacity:.05}14%{opacity:0}100%{transform:rotate(-32deg) translateX(-105vw);opacity:0}}@keyframes sxShoot5{0%{transform:rotate(-20deg) translateX(0);opacity:0}2%{opacity:.75}10%{transform:rotate(-20deg) translateX(-60vw);opacity:.45}16%{transform:rotate(-20deg) translateX(-60vw);opacity:.05}24%{opacity:0}100%{transform:rotate(-20deg) translateX(-60vw);opacity:0}}@keyframes sxShoot6{0%{transform:rotate(-25deg) translateX(0);opacity:0}2%{opacity:.7}10%{transform:rotate(-25deg) translateX(-70vw);opacity:.4}16%{transform:rotate(-25deg) translateX(-70vw);opacity:.05}24%{opacity:0}100%{transform:rotate(-25deg) translateX(-70vw);opacity:0}}@keyframes sxShoot1{0%{transform:rotate(-35deg) translateX(0);opacity:0}1%{opacity:1}5%{transform:rotate(-35deg) translateX(-120vw);opacity:.7}9%{transform:rotate(-35deg) translateX(-120vw);opacity:.1}13%{opacity:0}100%{transform:rotate(-35deg) translateX(-120vw);opacity:0}}@keyframes sxShoot2{0%{transform:rotate(-30deg) translateX(0);opacity:0}1%{opacity:1}5%{transform:rotate(-30deg) translateX(-110vw);opacity:.6}8.5%{transform:rotate(-30deg) translateX(-110vw);opacity:.08}13%{opacity:0}100%{transform:rotate(-30deg) translateX(-110vw);opacity:0}}`,
-  },
   /* 极光（id 保持 aurora）：随高度绿→青→紫渐变、缓慢飘移的光幕，走 WebGL2。
      scene 的三团光晕在天空顶部铺开（绿主、水青次、紫退到一侧），无 WebGL2 时靠它做 2D 静态兜底。 */
   aurora: {
@@ -7843,13 +8368,7 @@ const THEME_SPEC = {
       light:[0.10,-0.60],
     },
   },
-  // 波纹（id 保持 ripple）：2D 同心水波纹环（时间驱动，不依赖粒子），冷青水色系
-  ripple: {
-    group:'canvas', name:'波纹', canvas:'ripple',
-    colors:{bg:'#0b1015',bg2:'#101822',panel:'#141d28',panel2:'#1a2531',card:'#141d28',line:'#233242',line2:'#31465c',text:'#dfe9ef',muted:'#9fb3c2',faint:'#7a8c9b',accent:'#63c7d6',accent2:'#7c93c4',accent3:'#cfe3e6',good:'#7fbf8f',warn:'#e6c384',bad:'#d97b7b'},
-    bodyBg:`radial-gradient(1100px 600px at 30% 20%, rgba(99,199,214,.10) 0%, transparent 55%), radial-gradient(900px 520px at 78% 8%, rgba(124,147,196,.10) 0%, transparent 55%), radial-gradient(1000px 520px at 50% 108%, rgba(207,227,230,.05) 0%, transparent 60%), var(--bg)`,
-  },
-  // 流萤（id 保持 zirong）：暖黄萤火虫（横向游走 + 呼吸明灭），暮绿黑底
+    // 流萤（id 保持 zirong）：暖黄萤火虫（横向游走 + 呼吸明灭），暮绿黑底
   zirong: {
     group:'canvas', name:'流萤', canvas:'zirong',
     colors:{bg:'#0e140f',bg2:'#141b15',panel:'#182019',panel2:'#1f2a21',card:'#182019',line:'#2a352c',line2:'#3a473d',text:'#e6ecdf',muted:'#adbbab',faint:'#87957f',accent:'#cfe36b',accent2:'#e6c384',accent3:'#8fb36a',good:'#98bb6c',warn:'#e6c384',bad:'#d98a86'},
@@ -7860,6 +8379,14 @@ const THEME_SPEC = {
     group:'canvas', name:'余烬', canvas:'gruvbox',
     colors:{bg:'#161010',bg2:'#1d1615',panel:'#221a18',panel2:'#2b211d',card:'#221a18',line:'#3a2c26',line2:'#4e3b32',text:'#efe4d8',muted:'#c0aa94',faint:'#98856f',accent:'#e07b3f',accent2:'#c8553d',accent3:'#d8b071',good:'#98bb6c',warn:'#e6c384',bad:'#e46876'},
     bodyBg:`radial-gradient(1100px 640px at 50% 104%, rgba(224,123,63,.16) 0%, transparent 58%), radial-gradient(900px 520px at 20% 6%, rgba(200,85,61,.10) 0%, transparent 55%), radial-gradient(800px 460px at 82% 10%, rgba(216,176,113,.08) 0%, transparent 58%), var(--bg)`,
+  },
+  /* 天气（自研）：全站唯一「内容随外部数据变化」的主题 —— 配色与特效按当前位置今天的天气切换
+     （晴昼/晴夜 · 多云 · 阴 · 雾 · 雨 · 雪 · 雷雨）。这里的 colors 只是无数据时的默认（多云）底版；
+     运行时 getTheme('weather') 返回 WX_PALETTES 里的当前天象色板，画布走 drawWeather。
+     数据 Open-Meteo（无 Key、CORS、CC BY 4.0），定位优先经纬度、失败回退 IP。 */
+  weather: {
+    group:'canvas', name:'天气', canvas:'weather',
+    colors: WX_PALETTES.partly,
   },
   // ── 自定义组：上传背景图 ──
   'img-bg': {
@@ -7915,8 +8442,17 @@ function loadCustomThemes(){
   }catch(e){ warnSilent('读取自定义主题失败', e); CUSTOM_THEMES = {}; CUSTOM_CONFIG = {}; }
 }
 // 主题/配置的统一读取入口：先查用户自建，再回落内置。改动主题系统时都从这里走，避免各处各读一份
-function getTheme(id){ return CUSTOM_THEMES[id] || THEMES[id]; }
-function getThemeConfig(id){ return CUSTOM_CONFIG[id] || THEME_CONFIG[id]; }
+// 天气主题的色板不是静态表：每次读取按当前天象（wxPalette）给出，换天象后所有读取方自动跟随
+function getTheme(id){
+  if(CUSTOM_THEMES[id]) return CUSTOM_THEMES[id];
+  if(id === 'weather') return wxPalette();
+  return THEMES[id];
+}
+function getThemeConfig(id){
+  if(CUSTOM_CONFIG[id]) return CUSTOM_CONFIG[id];
+  if(id === 'weather' && THEME_CONFIG.weather) return { group: THEME_CONFIG.weather.group, name: wxThemeName() };
+  return THEME_CONFIG[id];
+}
 
 // 主题 id 别名：只用于兼容旧存档。改了 id 的主题在这里登记一次，老用户已保存的偏好不会因改名而丢失
 /* 旧存档里的主题 id → 保留主题的映射（只用于兼容老存档）。
@@ -7929,8 +8465,10 @@ const THEME_ALIAS = {
   rosepineDawn:'paper',  // Rosé Pine Dawn
   /* 冷蓝 / 深夜底的归星河（Ayu Mirage 深夜蓝） */
   frappe:'night', macchiato:'night', rosepine:'night', onedark:'night', shuangren:'night',
-  /* 紫黑底的归松星（紫黑底 + 紫白/暖金两色星点） */
-  rosepineMoon:'songxing', midnight:'songxing', dracula:'songxing',
+  /* 紫黑底的归星河（Ayu Mirage 深夜蓝；原松星也并入这里） */
+  rosepineMoon:'night', midnight:'night', dracula:'night',
+  /* 2026-12 下线的两套：松星 → 星河（同为深色星夜）；波纹 → 粒子（同为冷调深空） */
+  songxing:'night', ripple:'particle',
   /* 深空青紫的归粒子（青/紫/蓝三色星链） */
   github:'particle', everforest:'particle',
   /* 暖色底的归斜光（橙金暖调） */
@@ -8041,6 +8579,7 @@ let _vtHold = false;
 let _uGLCanvas = null, _uGL = null, _uGLProg = null, _uGLLoc = null;
 let _uGLKey = '';        // 当前挂在 GPU 上的 canvas key（'' = 未启用）
 let _uGLFail = false;    // 本会话内已确认不可用 / 上下文已丢失：不再重试（免得每切一次主题闪一次）
+let _uGLStaticDone = false;   // 2D 静态兜底已画完最终一帧（淡入到 1）：之后不再逐帧重造渐变（换主题 / resize 重置）
 let _uGLStep = 0;        // 自适应像素预算档位（0/1/2，见 paintGLFrame 的掉帧判定）
 let _uGLSlow = 0, _uGLFrames = 0;   // 慢帧累计：按 rAF 的**实际帧间隔**判断，而不是 drawArrays 的 JS 耗时
 let _uGLDbgGrid = false, _uGLDbgEl = null;   // ?shaderdebug：7 套并排画出来（含编译状态），供人工比对
@@ -8054,7 +8593,7 @@ let _uGLChecked = 0;       // 首帧自检（readPixels 读一次，确认不是
 // 主题特效的组织方式：**一套主题一个独立特效**（2026-10 起），不再「多套主题共用一条绘制分支」——
 // 共用会让几何、数量、运动完全一致，只有颜色跟着变，用户看到的就是同一片动画换配色。
 // 特效分两条渲染路径，由 canvas key 决定（两者互斥，同一时刻只有一层画布存在）：
-//   · 粒子型（斜光/粒子/星河/松星）→ Canvas 2D 引擎：THEME_SPEC 声明 canvas key + 分派表一个 case
+//   · 粒子型（斜光/粒子/星河/流萤/余烬/天气）→ Canvas 2D 引擎：THEME_SPEC 声明 canvas key + 分派表一个 case
 //     + 一个 drawX 函数（+ 需要粒子时在 initThemeParticles 里加分支）。
 //   · 物理型（云海/霜原/绢）→ WebGL2 图层：THEME_SPEC 里额外写一个 scene
 //     （背景光晕，CSS 兜底底色由它派生）+ 在 GL_SHADER_OF 里登记 key→着色器名 + 写一段片元着色器。
@@ -8070,6 +8609,12 @@ const _spriteCache = new Map();
 // 纹理 pattern 缓存：pattern 与「ctx + 纹理」绑定（见 texPattern）。切主题时同样清空，
 // 避免上一主题的平铺纹理常驻内存；声明必须早于 startUnifiedCanvas —— 它会在解析期被调用
 const _patCache = new Map();
+/* 天气主题的画布侧状态（声明必须早于 startUnifiedCanvas —— 它会经 initTheme → applyTheme 在解析期被调用，
+   晚于调用点会命中 TDZ）：云团/水洼涟漪/闪电状态由 initThemeParticles('weather') 按当前天象播种；
+   雨丝分档路径缓冲复用（避免每帧 new 数组）。 */
+let _wxFxClouds = [], _wxFxRipples = [];
+let _wxFxFlash = 0, _wxFxNext = 2.5, _wxFxBolt = null;
+const WX_RAIN_B0 = [], WX_RAIN_B1 = [], WX_RAIN_B2 = [];
 // 「粒子避让区」：数据可视化区域（热力图/预测图等）标记后，粒子进入时渐隐——
 // 星点与图表格子混在一起会被误读成数据点；只隐藏粒子、保留背景光晕，边界留渐隐带避免生硬矩形。
 // 落地方式：blit/blitRot 统一乘 maskFactor()，直接描边填充的粒子（冰晶、星芒、连线）各自取样；
@@ -8292,6 +8837,8 @@ function applyTheme(name, opts){
   // 5. Canvas 粒子引擎（配置驱动）：同步切换 + 同步画首帧。
   //    必须同步：换肤扩散取"新快照"的时机在下一帧绘制之后，晚一帧（或让淡入从 0 起步）
   //    就会把旧主题的粒子拍进快照 —— 表现就是"扩散铺开的是新配色 + 旧特效，扩散完主题才动起来"。
+  //    天气主题的配色与特效会随天气变化：同 id 重新应用时也要让画布层重播种（startUnifiedCanvas 对相同 id 早退）
+  if(name === 'weather') _uTheme = '';
   try{ startUnifiedCanvas(name); }catch(e){ warnSilent('启动主题画布失败', e); }
 
   // 6. 重绘趋势图。图也是 canvas，颜色在绘制时从 CSS 变量读（见 drawChart 里的 getComputedStyle），
@@ -8323,7 +8870,12 @@ function themeFadeOnce(fn){
 }
 function pickTheme(id, evt){
   const root = document.documentElement;
-  const commit = () => { applyTheme(id); hideModal($('#themePopup')); playThemeTone(id); };   // 换完就试听这一套的音色：不试听，“每套主题音效不同”永远听不出来
+  // 已经选着天气再点一次 = 手动刷新（重新定位 + 拉取今日天气）
+  const wasWeather = currentTheme === 'weather';
+  const commit = () => {
+    applyTheme(id); hideModal($('#themePopup')); playThemeTone(id);   // 换完就试听这一套的音色：不试听，“每套主题音效不同”永远听不出来
+    if(id === 'weather') wxAfterPick(wasWeather);
+  };
   if(prefersReduce() || typeof document.startViewTransition !== 'function'){
     // 没有 View Transition 接跨深浅切换时，靠底色淡入顶上去（系统开了“减少动态效果”时 CSS 会把这一档压成 0）
     themeFadeOnce(commit); return;
@@ -8344,9 +8896,8 @@ function pickTheme(id, evt){
 
 // ======== 主题选择器 UI 构建 ========
 /* 缩略图签名表：主题 id → 那个小记号用的类（样式见 <style> 里的 .sig-*）。
-   加这张表的理由：11 个缩略图如果只有"色带 + 圆点"，在选择器里就是 11 条颜色带，看不出哪套是什么机制。 */
+   加这张表的理由：缩略图如果只有"色带 + 圆点"，在选择器里就是一堆颜色带，看不出哪套是什么机制。 */
 const SWATCH_SIG = {
-  songxing: 'sig-stars',     // 松星：两色星点
   night:    'sig-spiral',    // 星河：一道旋臂
   paper:    'sig-sheen',     // 绢：一道斜向高光
   ziliang:  'sig-clouds',    // 云海：三层云带
@@ -8354,9 +8905,9 @@ const SWATCH_SIG = {
   sunset:   'sig-rays',      // 斜光：几道斜向光带（类已定义）
   particle: 'sig-link',      // 粒子：点连成网（类已定义）
   aurora:   'sig-aurora',    // 极光：竖向渐变色幕
-  ripple:   'sig-ripple',    // 波纹：同心环
   zirong:   'sig-zirong',    // 流萤：稀疏暖点
-  gruvbox:  'sig-gruvbox'    // 余烬：底部上飘暖点
+  gruvbox:  'sig-gruvbox',   // 余烬：底部上飘暖点
+  weather:  'sig-weather'    // 天气：太阳 + 云 + 雨丝（内容随当地天气变）
 };
 // 缩略图 = 迷你主题预览：底色用主题真实背景色，顶部渐变带取主色→辅色，右下圆点取第三强调色，另有签名元素
 function themeSwatchHTML(id){
@@ -8388,6 +8939,8 @@ function buildThemeGrid(filterGroup){
 
   // 内置 + 用户自建主题合并渲染（自建排在末尾）
   Object.entries(Object.assign({}, THEME_CONFIG, CUSTOM_CONFIG)).forEach(([id,cfg])=>{
+    // 动态主题（天气）的名称随当前天象变化：统一走 getThemeConfig 的读取入口，不只读静态表
+    const live = getThemeConfig(id) || cfg;
     // bg 组（自定义背景图）始终显示在底部单独行
     if(cfg.group==='bg'){
       if(!bgRow || filterGroup==='custom') return;
@@ -8414,8 +8967,13 @@ function buildThemeGrid(filterGroup){
     card.className = 'theme-card';
     card.tabIndex = 0; card.setAttribute('role','button');
     card.dataset.theme = id;
-    card.innerHTML = `${themeSwatchHTML(id)}<span class="tc-name">${cfg.name}</span>`;
+    card.innerHTML = `${themeSwatchHTML(id)}<span class="tc-name">${esc(live.name)}</span>`;
     card.onclick = (e)=>{ pickTheme(id, e); };
+    if(id === 'weather'){
+      // 天气卡把当前天象/温度写进 title：数据来自 Open-Meteo（CC BY 4.0 署名），再点一次可手动刷新
+      const d = wxDetailLabel();
+      card.title = d ? (d + ' · 数据 Open-Meteo · 点击刷新') : '天气主题（点击获取当地天气）';
+    }
     if(id===currentTheme) card.classList.add('sel');
     grid.appendChild(card);
   });
@@ -9061,16 +9619,27 @@ function sanitizeProgressMap(raw){
 /* 逐题按「最后一次练习时间」合并两份进度。
    为什么不能用 Object.assign：那是逐键覆盖 —— 回导一份较旧的备份时，会把本机这段时间新排的
    FSRS 状态（稳定性 / 难度 / 到期时间）整条抹回旧值，而统计数字照常显示，用户完全看不出发生了什么。
-   规则：本机没有 → 收下；两边都有 → 比 lastPracticed，新的胜；时间相同 → 用备份补齐本机缺的字段。 */
+   规则：本机没有 → 收下；两边都有 → 比 lastPracticed，新的胜；时间相同 → 用备份补齐本机缺的字段。
+   文档页刷题只写的校对记录（practiced / lastPracticeAt）不参与学习记录的取舍：两侧取并集、时间取较新，
+   否则另一侧较新的学习状态会把校对进度整条盖掉。 */
 function mergeProgressByRecency(localMap, incoming){
   const out = Object.assign({}, localMap);
+  const mergePractice = (obj, a, b) => {
+    if((a && a.practiced) || (b && b.practiced)) obj.practiced = true;
+    const pa = Number(a && a.lastPracticeAt) || 0, pb = Number(b && b.lastPracticeAt) || 0;
+    if(pa || pb) obj.lastPracticeAt = Math.max(pa, pb);
+    return obj;
+  };
   Object.keys(incoming || {}).forEach(qid => {
     const inc = incoming[qid], cur = out[qid];
     if(!inc) return;
     if(!cur){ out[qid] = inc; return; }
     const a = Number(cur.lastPracticed) || 0, b = Number(inc.lastPracticed) || 0;
-    if(b > a) out[qid] = inc;
-    else if(b === a) out[qid] = Object.assign({}, cur, inc);
+    let merged;
+    if(b > a) merged = Object.assign({}, inc);
+    else if(b === a) merged = Object.assign({}, cur, inc);
+    else merged = Object.assign({}, cur);
+    out[qid] = mergePractice(merged, cur, inc);
   });
   return out;
 }
@@ -9311,11 +9880,19 @@ function parseMarkdownToDoc(text, fallbackTitle){
 
 /* ---------- 答题音效开关（设置面板「声音与反馈」）----------
    开关用真 <button> + aria-pressed，不是 checkbox：与评分键同一取向（见 .grade-btn 那段
-   “键盘/读屏原生可达”的注释），而且 .btn 的 hover / :active / 触屏规则全是现成的，
-   不必为一个新的开关形态再造一套样式。文案就是状态，不靠颜色传达。 */
+   “键盘/读屏原生可达”的注释），而且 .btn 的 hover / :active / 触屏规则全是现成的。
+   球钮拨动（.sw）只是状态的可视化，文案「开/关」仍然是状态的第一载体，不靠颜色单独传达。 */
 function setSoundUI(){
   const b = $('#soundToggle'); if(!b) return;
-  b.innerHTML = _soundOn ? ic('volume')+' 答题音效：开' : ic('mute')+' 答题音效：关';
+  // 只改文案节点与 aria-pressed，不重建 .sw：重建节点会让球钮一出生就是终止态，CSS 弹簧过渡没有起始帧（会瞬移）
+  const sw = b.querySelector('.sw');
+  const label = '答题音效：' + (_soundOn ? '开' : '关');
+  if(!sw){
+    b.innerHTML = '<span class="sw" aria-hidden="true"><i></i></span><span class="sw-txt">' + label + '</span>';
+  } else {
+    const t = b.querySelector('.sw-txt');
+    if(t) t.textContent = label; else b.appendChild(document.createTextNode(label));
+  }
   b.setAttribute('aria-pressed', _soundOn ? 'true' : 'false');
 }
 $('#soundToggle').onclick = () => {
@@ -9332,11 +9909,25 @@ $('#soundPreview').onclick = () => {
      不能交给 setTimeout：那样第一个音就离开手势链了，WebView 的自动播放策略
      可能直接不给响（而桌面浏览器听得出差别，测起来最难对）。 */
   [Rate.AGAIN, Rate.HARD, Rate.GOOD, Rate.EASY].forEach((r, i) => playGradeTone(r, i * .26));
+  // 音量谱柱同拍跳动（借鉴音量 UI 的频谱柱）：四根柱依次对应四档音色，与排程延迟同一节拍
+  const eq = $('#soundEq');
+  if(eq && !prefersReduce()){
+    Array.from(eq.children).forEach((bar, i) => {
+      if(typeof bar.animate !== 'function') return;
+      try{
+        bar.animate([
+          {transform:'scaleY(.32)', opacity:.35},
+          {transform:'scaleY(1)', opacity:1, offset:.35},
+          {transform:'scaleY(.32)', opacity:.35}
+        ], {duration:240, delay:i*260, easing:'ease-out'});
+      }catch(_){}
+    });
+  }
 };
 setSoundUI();   // 静态 HTML 里的文案与 aria-pressed 是按“默认开”写的，若存的是关，这里校正一次
 
 $('#resetBtn').onclick = async () => {
-  if(await confirmDialog('确定仅清除进度（已看/掌握标记）？题目数据与通关次数保留。')){
+  if(await confirmDialog('确定仅清除进度（已看 / 掌握 / 已过记录）？题目数据与通关次数保留。')){
     PROGRESS = {}; await Store.saveProgress(PROGRESS);
     markDirty();   // 清进度也是数据变更：不标脏的话定时自动推送不会上传，云端会一直是旧进度
     invalidateMemQueue(); resetMemoryState();   // 直接调 Store 保存不会走 saveProgress 包装：缓存与记忆快照都得手动重置
@@ -9713,6 +10304,13 @@ async function askPullOnStart(){
   }catch(e){console.error('[askPull] 异常:', e);}   // 启动期静默检查：网络类失败不打扰用户
 }
 
+// 添加文档弹窗
+$('#addDocCancel').onclick = () => hideModal($('#addDocModal'));
+$('#addDocSubmit').onclick = submitAddDoc;
+$('#newDocTitle').addEventListener('keydown', e => {
+  if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); submitAddDoc(); }
+});
+
 // 添加题目弹窗
 $('#addCancel').onclick = () => hideModal($('#addModal'));
 // 添加/编辑题目弹窗**不做**点遮罩关闭：改题时鼠标一滑到灰底就误关、正在写的内容全没了，
@@ -9734,7 +10332,7 @@ document.addEventListener('keydown', e => {
     // 关掉时 hideHmDetail 会把焦点交还给格子
     if(_hmPop){ e.preventDefault(); hideHmDetail(); return; }
     // 战报排在名单最后：同时开着多个时它是后打开、更靠上的那个
-    const modals = [$('#addModal'), $('#editModal'), $('#dataModal'), $('#warReportModal')].filter(el => el && el.classList.contains('show'));
+    const modals = [$('#addModal'), $('#editModal'), $('#addDocModal'), $('#dataModal'), $('#warReportModal')].filter(el => el && el.classList.contains('show'));
     if(modals.length){ e.preventDefault(); hideModal(modals[modals.length-1]); return; }
     const tp = $('#themePopup');
     if(tp && tp.classList.contains('show')){ e.preventDefault(); hideModal(tp); return; }
@@ -9794,6 +10392,24 @@ document.addEventListener('keydown', e => {
   // 顶部标签(.tab)除外 —— 它在上面已按 spaceReserved 规则处理，仍需落到各视图的快捷键分支。
   const actEl = (e.target && e.target.closest) ? e.target.closest('button,a[href],summary,[role="button"]') : null;
   if(actEl && !actEl.classList.contains('tab') && (e.key===' ' || e.key==='Enter')) return;
+  // 搜索结果键盘选中（借鉴「搜索结果选中」）：焦点在内容区/页面，或在搜索框里按 ↑/↓ 进入结果时，
+  // ↑/↓ 移动高亮行、Enter 打开；焦点在某个结果条目上时 Enter 交给上面的 role=button 通用分支，不重复处理
+  const _ae = document.activeElement;
+  const _inSearchBox = !!(searchEl && e.target === searchEl);
+  if(view===Views.SEARCH && !overlayOn && !e.isComposing && !e.altKey && !e.ctrlKey && !e.metaKey
+     && (_ae === document.body || (_ae && _ae.closest && _ae.closest('#content')) || _inSearchBox)){
+    const _sItems = Array.from(document.querySelectorAll('#content .sr-item[data-jump]'));
+    if(_sItems.length && (e.key==='ArrowDown' || e.key==='ArrowUp')){
+      e.preventDefault();
+      _searchSel = _searchSel < 0 ? (e.key==='ArrowDown' ? 0 : _sItems.length - 1)
+                  : Math.max(0, Math.min(_sItems.length - 1, _searchSel + (e.key==='ArrowDown' ? 1 : -1)));
+      paintSearchSel();
+      return;
+    }
+    if(e.key==='Enter' && _searchSel >= 0 && _sItems[_searchSel] && !(e.target.closest && e.target.closest('.sr-item'))){
+      e.preventDefault(); _sItems[_searchSel].click(); return;
+    }
+  }
   // 忽略输入框和中文输入法组合输入（避免选字时误触）
   if(e.isComposing || (e.target.closest && e.target.closest('input,textarea,select'))) return;
   // 桌面端翻页键：html/body 是 overflow:hidden（根元素根本不滚动），真正的滚动容器是 .content，
@@ -10231,6 +10847,23 @@ function syncKeyboardInset(){
   // 清理孤立进度：删除对应题目已不存在的进度条目（与导入 / 云端覆盖路径共用同一个实现）
   if(pruneOrphanProgress()) Store.saveProgress(PROGRESS);
 
+  // 一次性迁移：文档页刷题现在只记校对进度（practiced / lastPracticeAt），不再写学习字段 lastPracticed。
+  // 旧存档里"只审过题"的条目（无 seen/mastered/srNext/srLevel/fsrs/interval/ef）把 lastPracticed
+  // 迁成 lastPracticeAt 并删掉旧字段，避免它们继续被算进「今日已刷」/学习趋势/进度页/未学口径。
+  if(!safeLocalGet('learnAppPracticeRecord_v1', '')){
+    let migrated = 0;
+    Object.keys(PROGRESS).forEach(qid => {
+      const p = PROGRESS[qid];
+      if(!p || typeof p !== 'object' || !p.practiced || p.lastPracticeAt) return;
+      if(p.seen || p.mastered || p.srNext || p.srLevel || p.fsrs || p.interval || p.ef) return;
+      if(p.lastPracticed){ p.lastPracticeAt = p.lastPracticed; delete p.lastPracticed; migrated++; }
+      if(p.seen === false) delete p.seen;
+      if(p.mastered === false) delete p.mastered;
+    });
+    if(migrated){ await Store.saveProgress(PROGRESS); markDirty(); }
+    safeLocalSet('learnAppPracticeRecord_v1', '1');
+  }
+
   // 一次性清理：旧版「挖空回忆」的 AI 词表缓存已随功能下线（现为纯本地抽关键点），释放存储空间
   if(!safeLocalGet('learnAppClozeCacheDrop_v1', '')){
     await Store.clearLegacyCloze();
@@ -10308,6 +10941,8 @@ function syncKeyboardInset(){
   // 启动主题画布。这里原来是空 catch：画布起不来时粒子/星野会整块消失，而控制台里连一行都没有 ——
   // 与 5790 那段"被空 catch 吞掉导致粒子永远不启动"的旧坑是同一个错误，必须留痕
   try{ startUnifiedCanvas(savedThemeId()||'particle'); }catch(e){ warnSilent('主题画布启动失败', e); }
+  // 天气主题：缓存过期（或从未取过）时后台刷新一次；失败保持缓存或默认“多云”，不打断启动
+  try{ wxInitRefresh(); }catch(e){ warnSilent('天气主题刷新失败', e); }
 })().catch(e => {
   // 初始化异常：控制台留痕 + 屏幕上给可见反馈，并且必须交棒 —— 否则遮罩会把错误页一直盖住，用户看到的是“卡在开场”
   warnSilent('应用初始化失败', e);
@@ -10324,7 +10959,7 @@ function syncKeyboardInset(){
    冰晶生长"这类效果只能靠逐帧拼几何去糊，糊出来就是一层贴纸感 —— 这个版本之前真踩过：
    绢是 8px 棋盘格、云海是渐变条带。
    这些效果的权威实现全在 GLSL 侧，所以单独开一层 WebGL2 画布，只在"物理型"主题下启用；
-   粒子型主题（斜光/粒子/星河/松星）仍走 2D 引擎，两套渲染器**互斥**：同一时刻只有一层画布存在。
+   粒子型主题（斜光/粒子/星河/天气等）仍走 2D 引擎，两套渲染器**互斥**：同一时刻只有一层画布存在。
    2026-10 备注：雨窗/垂帘/年轮/默片四套原本也在这一层，反复重做多轮仍达不到真实材质的观感，
    已整体下线（见 THEME_SPEC 上方的说明），它们的着色器与参考出典一并删除。
    GPU 那条有三条硬约束：
@@ -10628,7 +11263,7 @@ const GL_UNIFORM_NAMES = ['uRes', 'uTime', 'uFade', 'uBg', 'uBg2', 'uAcc', 'uGlo
 /* canvas key → 着色器名。
    ⚠️ 这张映射必须在这里被**真正用上**，这是一个踩过的坑：GL_FS 是按"着色器名"索引的，
    而外面传进来的是"canvas key"。早先这里直接写 `GL_FS[key]`，于是凡是 canvas key 与着色器名不同的主题
-   （ripple / ziliang / scan / paper / zirong）全都查不到 → 静默退到下面那段"默认空着色器" →
+   （ziliang / scan / paper 等）全都查不到 → 静默退到下面那段"默认空着色器" →
    **整屏纯黑、没有任何报错**（只有 aurora 与 film 恰好同名，所以那两套是好的）。
    当时门禁只查了"GL_SHADER_OF 的值都在 GL_FS 里"，没查"这张映射有没有被用上"—— 现在补上了。 */
 function glShaderNameOf(key){ return GL_SHADER_OF[key] || key; }
@@ -10838,7 +11473,15 @@ function paintGLFallback(){
 }
 function paintGLFrame(key){
   const gl = _uGL;
-  if(!gl || !_uGLCanvas || !_uGLProg){ paintGLFallback(); return; }
+  if(!gl || !_uGLCanvas || !_uGLProg){
+    /* 2D 静态兜底是一张**静止**画面：淡入到 1 并画完最终一帧后就不必再逐帧重造 3 个径向渐变 + 全屏填充
+       （此前无 WebGL2 的设备会 60fps 空转重画同一张图）。换主题在 startUnifiedCanvas 重置，
+       尺寸变化在 resizeUnified 重置 —— 两处都会把 _uGLStaticDone 置回 false。 */
+    if(_uGLStaticDone && _uFadeIn >= 1) return;
+    paintGLFallback();
+    if(_uFadeIn >= 1) _uGLStaticDone = true;
+    return;
+  }
   if(_uGLDbgGrid){ paintGLDebugGrid(); return; }
   try{
     gl.useProgram(_uGLProg);
@@ -10969,6 +11612,7 @@ function stop2DLayer(clearFirst){
     _uCanvas = null; _uCtx = null;
   }
   _uParticles = [];
+  _wxFxClouds = []; _wxFxRipples = []; _wxFxBolt = null;
   // 离屏精灵与平铺 pattern 属于「上一主题的位图」，这里必须清：
   // 否则从 canvas 主题切到纯配色主题后，它们仍在内存里常驻
   _spriteCache.clear(); _patCache.clear();
@@ -11003,6 +11647,7 @@ function startUnifiedCanvas(theme){
   }
   if(_uTheme === theme) return;
   _uTheme = theme;
+  _uGLStaticDone = false;
   _uParticles = [];
   _uTime = 0; _uLastTs = 0;
   // 切换主题时淡入：0→1。但换肤过渡期间不淡入 —— 新快照要拍"最终长相"，
@@ -11046,6 +11691,7 @@ function startUnifiedCanvas(theme){
   _uRaf = requestAnimationFrame(tickUnified);
 }
 function resizeUnified(){
+  _uGLStaticDone = false;   // 尺寸变了：静态兜底的画布内容作废，下一帧重画一次
   resizeGLTheme();          // GPU 那层（没有 GL 画布时是空操作）：尺寸变化要重设视口与位图
   if(!_uCanvas) return;
   // dpr 上限 2 + 逐帧绘制，与桌面完全一致。
@@ -11080,9 +11726,7 @@ if(window.matchMedia){
     });
   }catch(_){}
 }
-// 松星的流星是瞬时对象，不进粒子数组：播种时清空，最多同时 2 颗。
-// 声明放在播种函数之前，避免解析期首帧 applyTheme 命中 TDZ。
-let _sxMeteors = [], _sxNextMeteor = 0;
+
 function initThemeParticles(theme){
   _uParticles = [];
   // 用逻辑像素，与 tickUnified 的坐标系统保持一致
@@ -11124,37 +11768,6 @@ function initThemeParticles(theme){
         phase:Math.random()*Math.PI*2, speed:0.5+Math.random()*1.5,
         z, group: grouped ? ci : -1,
         tint: z<0.34 ? 0 : z<0.70 ? 1 : 2   // 按深度取色，不再是 i%3 轮转
-      });
-    }
-  }
-  // ── songxing: 松星（重做：银河密度带 + 长尾星等 + 随机流星）──
-  // 旧实现是 Math.random()*W/H 的均匀撒点 + i%5 固定金星 + 全星同频 sin(t*2)，
-  // 画面就是一张均匀星点壁纸；CSS 里那 6 颗流星坐标/周期写死且实际从未注入 DOM（死数据）。
-  else if(theme==='songxing'){
-    const n = isMobile?78:150;
-    const gauss = () => Math.sqrt(-2*Math.log(Math.max(1e-6,Math.random()))) * Math.cos(6.283185*Math.random());
-    _sxMeteors = []; _sxNextMeteor = 0;
-    for(let i=0;i<n;i++){
-      let x, y;
-      // 约六成星落在一条斜向银河带里（窄带密、宽带疏），其余均匀散布 —— 画面有视觉重心
-      if(Math.random()<0.62){
-        x = Math.random();
-        const center = 0.20 + 0.46*x + 0.05*Math.sin(x*7.4);
-        const sd = Math.random()<0.62 ? 0.075 : 0.18;
-        y = center + gauss()*sd;
-        if(y<0 || y>1){ x=Math.random(); y=Math.random(); }
-      } else { x=Math.random(); y=Math.random(); }
-      // 星等长尾：多数暗弱、极少数亮；亮星偏暖（不再是机械的每五颗一颗金星）
-      const mag = Math.pow(Math.random(), 3);
-      _uParticles.push({
-        x:x*W, y:y*H,
-        vx:(Math.random()-0.5)*0.28, vy:(Math.random()-0.5)*0.22,
-        mag, size:0.45+mag*2.3, alpha:0.09+mag*0.58,
-        gold: Math.random() < 0.08+mag*0.16,
-        ph:Math.random()*6.283,
-        f1:0.5+Math.random()*0.85,      // 两颗不可通约频率叠加：闪烁不再整齐划一
-        f2:1.9+Math.random()*2.8,
-        p2:Math.random()*6.283
       });
     }
   }
@@ -11210,6 +11823,125 @@ function initThemeParticles(theme){
         tint: tint,
         flare: Math.random()<0.06             // 少量亮星带十字星芒
       });
+    }
+  }
+  // ── weather: 天气主题（按当前天象播种：晴=浮尘/星点、多云/阴/雨/雪=云、雨/雷=雨丝+涟漪、雪=雪花）──
+  else if(theme==='weather'){
+    _wxFxClouds = []; _wxFxRipples = [];
+    _wxFxFlash = 0; _wxFxNext = 1.2 + Math.random()*2.5; _wxFxBolt = null;
+    const cat = wxCat(), day = wxIsDay();
+    if(cat === 'sun' && !day){
+      // 晴夜：星点（少数带十字星芒）+ 几缕薄云
+      const n = isMobile ? 46 : 84;
+      for(let i=0;i<n;i++){
+        _uParticles.push({
+          x:Math.random()*W, y:Math.random()*H*0.84,
+          r:0.5+Math.random()*1.5, a:0.25+Math.random()*0.65,
+          ph:Math.random()*6.283, sp:0.5+Math.random()*1.6,
+          flare:Math.random()<0.08
+        });
+      }
+      for(let i=0;i<3;i++) _wxFxClouds.push({ x:Math.random()*W, y:H*(0.08+Math.random()*0.36), w:90+Math.random()*120, a:0.10+Math.random()*0.10, v:3+Math.random()*5, ph:Math.random()*6.283 });
+    }
+    else if(cat === 'sun'){
+      // 晴天：缓慢上飘的浮尘 + 两朵角落薄云
+      const n = isMobile ? 26 : 46;
+      for(let i=0;i<n;i++){
+        _uParticles.push({
+          x:Math.random()*W, y:H*(0.06+Math.random()*0.86),
+          r:0.6+Math.random()*1.8, vx:-(4+Math.random()*10), vy:-(2+Math.random()*7),
+          a:0.12+Math.random()*0.30, ph:Math.random()*6.283, sp:0.4+Math.random()*1.2
+        });
+      }
+      for(let i=0;i<2;i++) _wxFxClouds.push({ x:Math.random()*W, y:H*(0.64+Math.random()*0.2), w:80+Math.random()*80, a:0.30+Math.random()*0.16, v:(i?1:-1)*(3+Math.random()*4), ph:Math.random()*6.283 });
+    }
+    else if(cat === 'partly'){
+      // 多云：几团大小不一的云横向漂移（方向/速度各异），云后透出淡日
+      const n = isMobile ? 4 : 7;
+      for(let i=0;i<n;i++){
+        _wxFxClouds.push({
+          x:Math.random()*W, y:H*(0.05+Math.random()*0.52),
+          w:70+Math.random()*110, a:0.52+Math.random()*0.34,
+          v:(i%2?1:-1)*(5+Math.random()*9), ph:Math.random()*6.283
+        });
+      }
+    }
+    else if(cat === 'cloudy'){
+      // 阴：两层云（远处大而淡、近处小而浓），铺满上半屏
+      const n = isMobile ? 7 : 11;
+      for(let i=0;i<n;i++){
+        const back = i < n*0.4;
+        _wxFxClouds.push({
+          x:Math.random()*W, y:H*(0.02+Math.random()*0.62),
+          w:back ? 150+Math.random()*130 : 80+Math.random()*100,
+          a:back ? 0.30+Math.random()*0.16 : 0.42+Math.random()*0.26,
+          v:(i%2?1:-1)*(3+Math.random()*6), ph:Math.random()*6.283
+        });
+      }
+    }
+    else if(cat === 'fog'){
+      // 雾：贴地雾带横向漫过去 + 少量细小雾滴
+      const n = isMobile ? 5 : 8;
+      for(let i=0;i<n;i++){
+        _wxFxClouds.push({
+          x:Math.random()*W, y:H*(0.18+Math.random()*0.66),
+          w:160+Math.random()*180, a:0.20+Math.random()*0.18,
+          v:(i%2?1:-1)*(6+Math.random()*10), ph:Math.random()*6.283
+        });
+      }
+      const nm = isMobile ? 14 : 24;
+      for(let i=0;i<nm;i++){
+        _uParticles.push({
+          x:Math.random()*W, y:H*(0.15+Math.random()*0.8),
+          r:1.2+Math.random()*2.6, v:(6+Math.random()*14), a:0.05+Math.random()*0.08,
+          ph:Math.random()*6.283
+        });
+      }
+    }
+    else if(cat === 'rain' || cat === 'thunder'){
+      // 雨 / 雷雨：顶部压低的云 + 斜落雨丝 + 地面涟漪（雷雨另加闪电状态机）
+      const heavy = cat === 'thunder';
+      const nD = isMobile ? (heavy?96:72) : (heavy?176:134);
+      for(let i=0;i<nD;i++){
+        const sp = (heavy?880:640) + Math.random()*(heavy?540:380);
+        _uParticles.push({
+          x:Math.random()*W, y:Math.random()*H,
+          len:10+Math.random()*(heavy?22:16), sp:sp,
+          a:0.22+Math.random()*0.38, w:0.65+Math.random()*0.75
+        });
+      }
+      const nR = isMobile ? 5 : 9;
+      for(let i=0;i<nR;i++){
+        _wxFxRipples.push({ x:Math.random()*W, y:H*(0.78+Math.random()*0.19), r:8+Math.random()*12, ph:Math.random(), sp:0.5+Math.random()*0.7 });
+      }
+      const nC = isMobile ? 4 : 6;
+      for(let i=0;i<nC;i++){
+        _wxFxClouds.push({
+          x:Math.random()*W, y:H*(0.02+Math.random()*0.26),
+          w:150+Math.random()*140, a:0.32+Math.random()*0.24,
+          v:(i%2?1:-1)*(4+Math.random()*6), ph:Math.random()*6.283
+        });
+      }
+    }
+    else if(cat === 'snow'){
+      // 雪：顶部薄云 + 慢速摆动飘落的雪花（个别大雪花画六出晶枝）
+      const nS = isMobile ? 54 : 100;
+      for(let i=0;i<nS;i++){
+        _uParticles.push({
+          x:Math.random()*W, y:Math.random()*H,
+          r:1.0+Math.random()*2.4, sp:26+Math.random()*54,
+          a:0.35+Math.random()*0.55, ph:Math.random()*6.283,
+          sw:14+Math.random()*26, big:Math.random()<0.10
+        });
+      }
+      const nC = isMobile ? 3 : 5;
+      for(let i=0;i<nC;i++){
+        _wxFxClouds.push({
+          x:Math.random()*W, y:H*(0.02+Math.random()*0.20),
+          w:150+Math.random()*130, a:0.24+Math.random()*0.18,
+          v:(i%2?1:-1)*(3+Math.random()*5), ph:Math.random()*6.283
+        });
+      }
     }
   }
   // ── 用户自建配色主题：通用星尘（三种色相 + 稀疏亮星，颜色在 drawStardust 里按主题实时取）──
@@ -11307,10 +12039,9 @@ function paintUnifiedFrame(dt){
     case 'sunset': drawSunset(ctx,W,H,dt); break;
     case 'particle': drawParticle(ctx,W,H,dt); break;
     case 'night': drawNight(ctx,W,H,dt); break;
-    case 'songxing': drawSongxing(ctx,W,H,dt); break;
-    case 'ripple': drawRipple(ctx,W,H,dt);  break;
     case 'zirong': drawFirefly(ctx,W,H,dt); break;
     case 'gruvbox': drawGruvbox(ctx,W,H,dt); break;
+    case 'weather': drawWeather(ctx,W,H,dt); break;
     // 兜底仍是星尘：如今没有内置主题用它了，但**用户自建配色主题**（旧存档里的 custom2 组）
     // 声明的就是 canvas:'stardust'，所以这条不是死分支；顺带也接住将来任何未登记的特效 key。
     default: drawStardust(ctx,W,H,dt); break;
@@ -11345,6 +12076,367 @@ function drawStardust(ctx,W,H,dt){
     ctx.beginPath(); ctx.arc(p.x,p.y,p.size*0.5,0,Math.PI*2); ctx.fill();
   }
 }
+// ── weather: 天气主题（晴昼/晴夜 · 多云 · 阴 · 雾 · 雨 · 雪 · 雷雨）──
+// 与其它主题同一套规矩：颜色取 getTheme(_uTheme)（= wxPalette()，随天象变），精灵缓存进 _spriteCache，
+// 粒子避让走 maskFactor/blit，不在帧循环里 new 渐变参数数组。云团是一个预渲染的 256×128 柔边精灵
+// （多个径向渐变圆叠成 + 上沿亮部），逐帧只做 drawImage；雨丝分三档透明度批量描边，一帧最多 3 次 stroke。
+function drawWeather(ctx, W, H, dt){
+  const cat = wxCat();
+  if(cat === 'sun'){ if(wxIsDay()) wxDrawSunny(ctx, W, H, dt); else wxDrawNightSky(ctx, W, H, dt); }
+  else if(cat === 'partly') wxDrawPartly(ctx, W, H, dt);
+  else if(cat === 'cloudy') wxDrawCloudy(ctx, W, H, dt);
+  else if(cat === 'fog') wxDrawFog(ctx, W, H, dt);
+  else if(cat === 'snow') wxDrawSnow(ctx, W, H, dt);
+  else if(cat === 'thunder'){ wxDrawRain(ctx, W, H, dt, true); wxDrawLightning(ctx, W, H, dt); }
+  else wxDrawRain(ctx, W, H, dt, false);
+}
+/* 云团精灵用的柔边圆：圆内径向淡出；ry/rx 把圆压成横向椭圆 */
+function wxBlob(g, x, y, rx, ry, rgb, a){
+  g.save();
+  g.translate(x, y);
+  g.scale(1, ry / rx);
+  const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+  gr.addColorStop(0, 'rgba(' + rgb + ',' + a.toFixed(3) + ')');
+  gr.addColorStop(0.55, 'rgba(' + rgb + ',' + (a * 0.5).toFixed(3) + ')');
+  gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+  g.fillStyle = gr;
+  g.fillRect(-rx, -rx, rx * 2, rx * 2);
+  g.restore();
+}
+function wxCloudSprite(key, rgb, hi){
+  let c = _spriteCache.get(key);
+  if(c) return c;
+  c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  const blobs = [[74,82,62,30,0.60],[122,58,56,30,0.68],[172,76,54,32,0.56],[206,88,34,22,0.40],[128,92,88,28,0.50]];
+  for(let i = 0; i < blobs.length; i++){
+    const b = blobs[i];
+    wxBlob(g, b[0], b[1], b[2], b[3], rgb, b[4]);
+    if(hi) wxBlob(g, b[0] - b[2] * 0.12, b[1] - b[3] * 0.36, b[2] * 0.60, b[3] * 0.52, hi, b[4] * 0.44);
+  }
+  _spriteCache.set(key, c);
+  return c;
+}
+/* 雾带精灵：一整片横向拉伸的柔边椭圆 */
+function wxFogSprite(rgb){
+  const key = 'wxFog|' + rgb;
+  let c = _spriteCache.get(key);
+  if(c) return c;
+  c = document.createElement('canvas'); c.width = 256; c.height = 96;
+  const g = c.getContext('2d');
+  g.save();
+  g.translate(128, 48);
+  g.scale(1, 0.40);
+  const gr = g.createRadialGradient(0, 0, 0, 0, 0, 122);
+  gr.addColorStop(0, 'rgba(' + rgb + ',0.55)');
+  gr.addColorStop(0.55, 'rgba(' + rgb + ',0.22)');
+  gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+  g.fillStyle = gr;
+  g.fillRect(-128, -128, 256, 256);
+  g.restore();
+  _spriteCache.set(key, c);
+  return c;
+}
+/* 飘云：_wxFxClouds 里的每片云 = { x, y, w(半宽), a, v, ph }；w 决定大小，越界后从另一侧回来 */
+function wxDrawClouds(ctx, W, H, dt, rgb, hi, alphaMul){
+  const t = _uTime;
+  const spr = wxCloudSprite('wxC|' + rgb + '|' + (hi || ''), rgb, hi);
+  const k = alphaMul == null ? 1 : alphaMul;
+  for(const c of _wxFxClouds){
+    c.x += c.v * dt;
+    const hw = c.w, hh = hw * 0.5;
+    if(c.v >= 0 && c.x - hw > W + 20) c.x = -hw - 20;
+    else if(c.v < 0 && c.x + hw < -20) c.x = W + hw + 20;
+    const ma = maskFactor(c.x, c.y);
+    if(ma <= 0) continue;
+    const a = Math.min(1, c.a * k * _uAlphaBase * ma * (0.88 + 0.12 * Math.sin(t * 0.25 + c.ph)));
+    if(a <= 0.004) continue;
+    ctx.globalAlpha = a;
+    ctx.drawImage(spr, c.x - hw, c.y - hh, hw * 2, hh * 2);
+  }
+  ctx.globalAlpha = _uAlphaBase;
+}
+/* 弯月：外圆减去一个向右偏移的小圆，用两段圆弧围出月牙（不用 destination-out，避免把背后的星点一起挖掉） */
+function wxMoonPath(ctx, cx, cy, r){
+  const d = r * 0.52, r2 = r * 0.86;
+  const x = (d * d + r * r - r2 * r2) / (2 * d);
+  const y = Math.sqrt(Math.max(0, r * r - x * x));
+  const a = Math.atan2(y, x), b = Math.atan2(y, x - d);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, a, Math.PI * 2 - a, false);
+  ctx.arc(cx + d, cy, r2, -b, b, true);
+  ctx.closePath();
+}
+/* 太阳（白昼）：光晕 + 旋转射线 + 日轮。power 让多云场景里的太阳更淡 */
+function wxDrawSunCore(ctx, W, H, t, A, power){
+  const R = Math.min(W, H);
+  const sx = W * 0.78, sy = H * 0.16;
+  const ma = maskFactor(sx, sy);
+  if(ma > 0.01){
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const glowR = R * 0.33;
+    ctx.globalAlpha = Math.min(1, (0.78 + 0.12 * Math.sin(t * 0.5)) * A * power * ma);
+    ctx.drawImage(glowSprite('wxSunGlow', 96, [0,'rgba(255,240,196,0.55)',0.3,'rgba(255,204,120,0.24)',0.62,'rgba(255,160,80,0.08)',1,'rgba(0,0,0,0)']), sx - glowR, sy - glowR, glowR * 2, glowR * 2);
+    const nr = 14;
+    ctx.fillStyle = '#ffd98f';
+    for(let i = 0; i < nr; i++){
+      const ang = t * 0.045 + i * (6.283185 / nr);
+      const wd = 0.045 + 0.020 * Math.sin(i * 2.7 + t * 0.35);
+      const len = R * (0.25 + 0.10 * Math.sin(t * 0.4 + i * 1.7)) * power;
+      ctx.globalAlpha = Math.min(1, (0.05 + 0.025 * Math.sin(t * 0.6 + i * 1.3)) * A * power * ma);
+      ctx.beginPath();
+      ctx.moveTo(sx + Math.cos(ang) * R * 0.085, sy + Math.sin(ang) * R * 0.085);
+      ctx.lineTo(sx + Math.cos(ang - wd) * len, sy + Math.sin(ang - wd) * len);
+      ctx.lineTo(sx + Math.cos(ang + wd) * len, sy + Math.sin(ang + wd) * len);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+  const sr = R * (0.072 + 0.006 * Math.sin(t * 0.5));
+  const g = ctx.createRadialGradient(sx - sr * 0.25, sy - sr * 0.25, sr * 0.08, sx, sy, sr);
+  g.addColorStop(0, '#fffbe8');
+  g.addColorStop(0.55, '#ffd98a');
+  g.addColorStop(1, '#ffb35c');
+  ctx.globalAlpha = Math.min(1, A * power);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 6.2832); ctx.fill();
+  ctx.globalAlpha = A;
+}
+// 晴夜：弯月 + 闪烁星点（个别亮星带十字星芒）+ 几缕薄云
+function wxDrawNightSky(ctx, W, H, dt){
+  const t = _uTime, A = _uAlphaBase;
+  const R = Math.min(W, H);
+  const mx = W * 0.76, my = H * 0.16, mr = R * 0.072;
+  const mm = maskFactor(mx, my);
+  if(mm > 0){
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = Math.min(1, (0.72 + 0.10 * Math.sin(t * 0.6)) * A * mm);
+    const gr = mr * 4.4;
+    ctx.drawImage(glowSprite('wxMoonGlow', 96, [0,'rgba(236,232,200,0.42)',0.35,'rgba(190,200,230,0.16)',1,'rgba(0,0,0,0)']), mx - gr, my - gr, gr * 2, gr * 2);
+    ctx.restore();
+    ctx.globalAlpha = Math.min(1, A * mm);
+    ctx.fillStyle = '#f2ecd2';
+    wxMoonPath(ctx, mx, my, mr);
+    ctx.fill();
+  }
+  ctx.globalAlpha = A;
+  const st = glowSprite('wxStar', 32, [0,'rgba(255,255,255,1)',0.45,'rgba(176,208,255,0.4)',1,'rgba(0,0,0,0)']);
+  ctx.fillStyle = '#eef3ff';
+  for(const p of _uParticles){
+    const ma = maskFactor(p.x, p.y); if(ma <= 0) continue;
+    const tw = 0.55 + 0.45 * Math.sin(t * p.sp + p.ph);
+    if(p.flare) blitRot(ctx, sparkleSprite(0), p.x, p.y, p.r * 7, p.a * tw * 0.75, p.ph);
+    blit(ctx, st, p.x, p.y, p.r * 2.6, p.a * tw * 0.55);
+    ctx.globalAlpha = Math.min(1, p.a * tw * ma * A);
+    ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(0.4, p.r * 0.55), 0, 6.2832); ctx.fill();
+  }
+  ctx.globalAlpha = A;
+  wxDrawClouds(ctx, W, H, dt, '74,90,118', '150,170,200', 1);
+}
+// 晴天：太阳 + 慢飘浮尘 + 角落薄云
+function wxDrawSunny(ctx, W, H, dt){
+  const t = _uTime, A = _uAlphaBase;
+  wxDrawSunCore(ctx, W, H, t, A, 1);
+  wxDrawClouds(ctx, W, H, dt, '182,198,214', '255,255,255', 1);
+  const dust = glowSprite('wxDust', 32, [0,'rgba(255,244,214,1)',0.45,'rgba(255,208,140,0.35)',1,'rgba(0,0,0,0)']);
+  ctx.fillStyle = '#fff4d6';
+  for(const p of _uParticles){
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if(p.x < -12) p.x = W + 12;
+    if(p.y < -12) p.y = H + 12;
+    const ma = maskFactor(p.x, p.y); if(ma <= 0) continue;
+    const tw = 0.45 + 0.55 * Math.sin(t * p.sp + p.ph);
+    const a = p.a * tw;
+    blit(ctx, dust, p.x, p.y, p.r * 2.8, a);
+    ctx.globalAlpha = Math.min(1, a * 1.3 * A * ma);
+    ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(0.3, p.r * 0.42), 0, 6.2832); ctx.fill();
+  }
+  ctx.globalAlpha = A;
+}
+// 多云：淡日从云后透出来 + 多团云漂移
+function wxDrawPartly(ctx, W, H, dt){
+  wxDrawSunCore(ctx, W, H, _uTime, _uAlphaBase, 0.62);
+  wxDrawClouds(ctx, W, H, dt, '182,198,214', '255,255,255', 1);
+}
+// 阴：压低的云层（两层）+ 云后一点冷光
+function wxDrawCloudy(ctx, W, H, dt){
+  const A = _uAlphaBase;
+  const gx = W * 0.68, gy = H * 0.12, gr = Math.min(W, H) * 0.42;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = Math.min(1, 0.55 * A * maskFactor(gx, gy));
+  ctx.drawImage(glowSprite('wxCloudGlow', 96, [0,'rgba(180,200,225,0.20)',0.5,'rgba(140,165,200,0.09)',1,'rgba(0,0,0,0)']), gx - gr, gy - gr, gr * 2, gr * 2);
+  ctx.restore();
+  wxDrawClouds(ctx, W, H, dt, '104,118,142', '170,186,208', 1);
+}
+// 雾：贴地雾带 + 细小雾滴 + 底部一层薄霭
+function wxDrawFog(ctx, W, H, dt){
+  const t = _uTime, A = _uAlphaBase;
+  const th = getTheme(_uTheme) || THEMES.particle;
+  const rgb = hexToRgbStr(th.accent) || '169,193,184';
+  const spr = wxFogSprite(rgb);
+  for(const c of _wxFxClouds){
+    c.x += c.v * dt;
+    const hw = c.w, hh = hw * 0.36;
+    if(c.v >= 0 && c.x - hw > W + 20) c.x = -hw - 20;
+    else if(c.v < 0 && c.x + hw < -20) c.x = W + hw + 20;
+    const ma = maskFactor(c.x, c.y);
+    if(ma <= 0) continue;
+    ctx.globalAlpha = Math.min(1, c.a * A * ma * (0.82 + 0.18 * Math.sin(t * 0.22 + c.ph)));
+    ctx.drawImage(spr, c.x - hw, c.y - hh, hw * 2, hh * 2);
+  }
+  ctx.globalAlpha = A;
+  const mist = glowSprite('wxMist', 32, [0,'rgba(214,228,222,0.75)',0.5,'rgba(190,210,204,0.30)',1,'rgba(0,0,0,0)']);
+  for(const p of _uParticles){
+    p.x += p.v * dt;
+    if(p.x > W + 16) p.x = -16;
+    const ma = maskFactor(p.x, p.y); if(ma <= 0) continue;
+    blit(ctx, mist, p.x, p.y, p.r * 3.2, p.a);
+  }
+  ctx.globalAlpha = A;
+  const g = ctx.createLinearGradient(0, H * 0.55, 0, H);
+  g.addColorStop(0, 'rgba(' + rgb + ',0)');
+  g.addColorStop(1, 'rgba(' + rgb + ',0.10)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, H * 0.55, W, H * 0.45);
+}
+// 雨 / 雷雨共用：顶部云层 + 水洼涟漪 + 三档透明度批量描边的斜雨丝
+function wxDrawRain(ctx, W, H, dt, heavy){
+  const th = getTheme(_uTheme) || THEMES.particle;
+  const A = _uAlphaBase;
+  const rgb = hexToRgbStr(th.accent) || '108,182,217';
+  wxDrawClouds(ctx, W, H, dt, heavy ? '76,68,112' : '76,94,118', heavy ? '150,140,190' : '140,158,184', 1);
+  ctx.strokeStyle = 'rgb(' + rgb + ')';
+  ctx.lineWidth = 1;
+  for(const r of _wxFxRipples){
+    r.ph += dt * r.sp; if(r.ph > 1) r.ph -= 1;
+    const ma = maskFactor(r.x, r.y); if(ma <= 0) continue;
+    const rr = r.r * (0.25 + r.ph * 1.15);
+    ctx.globalAlpha = Math.min(1, (1 - r.ph) * (1 - r.ph) * 0.30 * A * ma);
+    ctx.beginPath(); ctx.ellipse(r.x, r.y, rr, rr * 0.30, 0, 0, 6.2832); ctx.stroke();
+  }
+  WX_RAIN_B0.length = 0; WX_RAIN_B1.length = 0; WX_RAIN_B2.length = 0;
+  const slant = heavy ? 0.30 : 0.20;
+  for(const p of _uParticles){
+    p.y += p.sp * dt; p.x -= p.sp * slant * dt;
+    if(p.y > H + 26 || p.x < -20){ p.y = -20 - Math.random() * 50; p.x = Math.random() * (W + 160) + 40; }
+    if(_uMaskRects.length && maskFactor(p.x, p.y) <= 0) continue;
+    const b = p.a < 0.36 ? WX_RAIN_B0 : (p.a < 0.52 ? WX_RAIN_B1 : WX_RAIN_B2);
+    b.push(p.x, p.y, p.x + p.len * slant, p.y - p.len);
+  }
+  ctx.lineCap = 'round';
+  for(let bi = 0; bi < 3; bi++){
+    const arr = bi === 0 ? WX_RAIN_B0 : (bi === 1 ? WX_RAIN_B1 : WX_RAIN_B2);
+    if(!arr.length) continue;
+    ctx.globalAlpha = Math.min(1, (0.16 + bi * 0.13) * A);
+    ctx.lineWidth = 0.65 + bi * 0.35;
+    ctx.beginPath();
+    for(let i = 0; i < arr.length; i += 4){ ctx.moveTo(arr[i], arr[i + 1]); ctx.lineTo(arr[i + 2], arr[i + 3]); }
+    ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+  ctx.globalAlpha = A;
+}
+/* 雷雨闪电：每隔 3.5~9 秒劈一次；主干 + 1~2 条分叉；0.3 秒内衰减，带高频闪烁与全屏微闪 */
+function wxMakeBolt(W, H){
+  const out = [];
+  const pts = [];
+  let x = W * (0.22 + Math.random() * 0.56), y = -12;
+  const ty = H * (0.50 + Math.random() * 0.16);
+  const steps = 9;
+  pts.push(x, y);
+  for(let i = 1; i <= steps; i++){
+    x += (Math.random() - 0.5) * W * 0.11;
+    y = -12 + (ty + 12) * (i / steps);
+    pts.push(Math.max(W * 0.06, Math.min(W * 0.94, x)), y);
+  }
+  out.push(pts);
+  const branches = 1 + Math.floor(Math.random() * 2);
+  for(let b = 0; b < branches; b++){
+    const si = 3 + Math.floor(Math.random() * (steps - 4));
+    let bx = pts[si * 2], by = pts[si * 2 + 1];
+    const bp = [bx, by];
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    for(let j = 0; j < 4; j++){
+      bx += dir * W * (0.02 + Math.random() * 0.05);
+      by += H * (0.03 + Math.random() * 0.04);
+      bp.push(bx, by);
+    }
+    out.push(bp);
+  }
+  return out;
+}
+function wxDrawLightning(ctx, W, H, dt){
+  const t = _uTime, A = _uAlphaBase;
+  _wxFxNext -= dt;
+  if(_wxFxNext <= 0){
+    _wxFxNext = 3.5 + Math.random() * 5.5;
+    _wxFxFlash = 1;
+    _wxFxBolt = wxMakeBolt(W, H);
+  }
+  if(_wxFxFlash <= 0) return;
+  _wxFxFlash = Math.max(0, _wxFxFlash - dt * 3.4);
+  const flick = _wxFxFlash * (0.55 + 0.45 * Math.abs(Math.sin(t * 46)));
+  // 全屏微闪：峰值 ≤ 0.12（全屏层不做逐段避让的红线之内），只做冷色提亮
+  if(maskFactor(W * 0.5, H * 0.28) > 0){
+    ctx.globalAlpha = Math.min(1, 0.12 * flick * A);
+    ctx.fillStyle = '#c8d0ff';
+    ctx.fillRect(0, 0, W, H);
+  }
+  if(_wxFxBolt && flick > 0.03){
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = '#eef0ff';
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for(let pass = 0; pass < 2; pass++){
+      ctx.globalAlpha = Math.min(1, (pass === 0 ? 0.28 : 0.9) * flick * A);
+      ctx.lineWidth = pass === 0 ? 5 : 1.6;
+      ctx.beginPath();
+      for(const seg of _wxFxBolt){
+        ctx.moveTo(seg[0], seg[1]);
+        for(let i = 2; i < seg.length; i += 2) ctx.lineTo(seg[i], seg[i + 1]);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.globalAlpha = A;
+}
+// 雪：顶部薄云 + 慢速摆动飘落的雪花（大雪花带六出晶枝）
+function wxDrawSnow(ctx, W, H, dt){
+  const t = _uTime, A = _uAlphaBase;
+  wxDrawClouds(ctx, W, H, dt, '110,132,160', '196,214,232', 1);
+  const spr = glowSprite('wxSnow', 32, [0,'rgba(255,255,255,1)',0.4,'rgba(196,226,255,0.42)',1,'rgba(0,0,0,0)']);
+  ctx.fillStyle = '#ffffff';
+  for(const p of _uParticles){
+    p.y += p.sp * dt;
+    p.x += (Math.sin(t * 0.85 + p.ph) * p.sw - 8) * dt;
+    if(p.y > H + 10){ p.y = -10; p.x = Math.random() * W; }
+    if(p.x < -10) p.x = W + 10; else if(p.x > W + 10) p.x = -10;
+    const ma = maskFactor(p.x, p.y); if(ma <= 0) continue;
+    const tw = 0.72 + 0.28 * Math.sin(t * 1.5 + p.ph);
+    const a = Math.min(1, p.a * tw * ma);
+    blit(ctx, spr, p.x, p.y, p.r * 3.0, a * 0.9);
+    ctx.globalAlpha = a * A;
+    ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(0.5, p.r * 0.5), 0, 6.2832); ctx.fill();
+    if(p.big){
+      ctx.globalAlpha = a * 0.7 * A;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      for(let k = 0; k < 3; k++){
+        const an = k * Math.PI / 3 + p.ph + t * 0.25;
+        const dx = Math.cos(an) * p.r * 1.9, dy = Math.sin(an) * p.r * 1.9;
+        ctx.moveTo(p.x - dx, p.y - dy); ctx.lineTo(p.x + dx, p.y + dy);
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = A;
+}
+
 // ── 纹理 pattern：平铺纹理（颗粒 / 丝纹）与 ctx 绑定缓存 ──
 // createPattern 的返回值与创建它的 ctx 绑定，而切主题后 canvas 可能被移除重建、纹理也会随 _spriteCache 重建：
 // 两者任一变化都必须重取 pattern，否则会拿着旧 ctx 的 pattern 去画新 ctx（表现为纹理整块不显示）。
@@ -11371,7 +12463,7 @@ function glowSprite(key, px, stops){
   return c;
 }
 function blit(ctx, spr, x, y, r, alpha){
-  // 统一在贴图入口做"图表区避让"：原先只有星闪/松星两个主题自己调 maskAlphaAt，
+  // 统一在贴图入口做"图表区避让"：原先只有个别主题自己调 maskAlphaAt，
   // 其余 8 个动态主题的粒子照旧盖在热力图/预测图上，正是避让区要解决的问题
   const a = alpha * _uAlphaBase * maskFactor(x, y);
   if(a <= 0.004 || r <= 0) return;
@@ -11421,6 +12513,13 @@ function drawSunset(ctx,W,H,dt){
   const mobile = W < 768;
   const L = Math.hypot(W,H);
   const len = L*SUNSET_RAY.len;                     // 光束射程
+  // 三种色温的柔光带各取一次（原先在逐束循环里反复拼缓存 key + 查 Map）；
+  // 浮尘的光晕精灵也提到循环外 —— 原先每个浮尘粒子每帧都要重建一次渐变参数数组（最多 64 次/帧）
+  const bandWarm  = softBandSprite('sunRay255,238,208', '255,238,208', 0.85, 256, false);
+  const bandPeach = softBandSprite('sunRay255,198,142', '255,198,142', 0.85, 256, false);
+  const bandAmber = softBandSprite('sunRay255,216,166', '255,216,166', 0.85, 256, false);
+  const bandCore  = softBandSprite('sunRayCore', '255,246,224', 0.85, 256, false);
+  const dustSpr   = glowSprite('sunDust', 48, [0,'rgba(255,240,204,1)',0.4,'rgba(255,196,130,0.30)',1,'rgba(0,0,0,0)']);
   // 光源在画布之外的左上角，光轴指向右下 —— "斜光"的来处
   const sx = W*0.14, sy = -H*0.20;
   const baseAng = Math.atan2(H*1.02-sy, W*0.66-sx);
@@ -11437,17 +12536,18 @@ function drawSunset(ctx,W,H,dt){
     ctx.save();
     ctx.rotate(b.off + Math.sin(t*b.sp*6.283 + i*1.7)*b.sw);
     const rw = b.w*len;
+    const bandSpr = b.rgb === '255,238,208' ? bandWarm : (b.rgb === '255,198,142' ? bandPeach : bandAmber);
     // 柱体：横向淡出 + 纵向两端渐隐（近端在光源处收束，远端随距离衰减）。
     // 画两层（第二层更宽、更淡、位置错开）—— 单层柔光在 8-bit 下会露出横向台阶
     //（跨度 340~800px、峰值 α0.13~0.26 → 每级约 10px），两层错位后台阶互相填补就顺了
     ctx.globalAlpha = A*b.a*0.62;
-    ctx.drawImage(softBandSprite('sunRay'+b.rgb, b.rgb, 0.85, 256, false), -rw, 0, rw*2, len);
+    ctx.drawImage(bandSpr, -rw, 0, rw*2, len);
     ctx.globalAlpha = A*b.a*0.42;
-    ctx.drawImage(softBandSprite('sunRay'+b.rgb, b.rgb, 0.85, 256, false), -rw*1.38, len*0.03, rw*2*0.86, len*0.94);
+    ctx.drawImage(bandSpr, -rw*1.38, len*0.03, rw*2*0.86, len*0.94);
     // 光轴亮芯：一束更窄的暖白，是整组光里"最亮的那一条"
     const cw = rw*0.30;
     ctx.globalAlpha = A*b.a*0.75;
-    ctx.drawImage(softBandSprite('sunRayCore','255,246,224',0.85,256,false), -cw, len*0.02, cw*2, len*0.92);
+    ctx.drawImage(bandCore, -cw, len*0.02, cw*2, len*0.92);
     ctx.restore();
   }
   ctx.restore();
@@ -11489,8 +12589,7 @@ function drawSunset(ctx,W,H,dt){
     const tw = 0.35 + 0.65*Math.abs(Math.sin(t*p.speed + p.phase));
     const alpha = p.alpha*(0.08 + 0.92*lit)*tw;
     if(alpha <= 0.006) continue;
-    const spr = glowSprite('sunDust', 48, [0,'rgba(255,240,204,1)',0.4,'rgba(255,196,130,0.30)',1,'rgba(0,0,0,0)']);
-    blit(ctx, spr, wx, wy, p.size*(1.5 + lit*1.7), alpha);
+    blit(ctx, dustSpr, wx, wy, p.size*(1.5 + lit*1.7), alpha);
   }
   // ⑤ 收边：光束两端必然硬切，用径向淡出把四周收掉（露出来的正是 body 的背景渐变）
   ctx.save();
@@ -11505,8 +12604,13 @@ function drawSunset(ctx,W,H,dt){
 
 // ── particle: 星链（近距连线成网，节点走青/紫/蓝三色）──
 const PARTICLE_TINTS = ['94,234,212','167,139,250','56,189,248'];
+const PARTICLE_FILLS = PARTICLE_TINTS.map(c => 'rgb(' + c + ')');
+const PARTICLE_STOPS = PARTICLE_TINTS.map(c => [0,`rgba(${c},1)`,0.5,`rgba(${c},0.25)`,1,'rgba(0,0,0,0)']);
+const PARTICLE_LINKS = [[], []];      // 连线缓冲复用：原先每帧新建两个数组
+const PARTICLE_LINK_ALPHA = [0.055, 0.15];
+let _particleSprites = null;          // 三张光晕精灵只建一次（与 _nightGlow 同一做法，32px 光斑很小）
 function drawParticle(ctx,W,H,dt){
-  const t = _uTime, f = dt*60;
+  const t = _uTime, f = dt*60, A = _uAlphaBase;
   const n = _uParticles.length;
   for(const p of _uParticles){
     // 视差：近处（z 大）漂得更快，远处更慢 —— 深度不是只体现在亮度上
@@ -11517,7 +12621,8 @@ function drawParticle(ctx,W,H,dt){
   }
   // 连线只在同簇、深度相近的粒子间发生：保留"链"的语义，不再把整屏织成均匀网格。
   // 两档攒批，固定 2 次 stroke（旧实现 3 次），draw call 只减不增。
-  const buckets = [[],[]];
+  const buckets = PARTICLE_LINKS;
+  buckets[0].length = 0; buckets[1].length = 0;
   for(let i=0;i<n;i++){
     const a = _uParticles[i];
     if(a.group<0) continue;
@@ -11534,27 +12639,29 @@ function drawParticle(ctx,W,H,dt){
       buckets[k<0.4?0:1].push(a.x,a.y,b.x,b.y);
     }
   }
-  const LINK_ALPHA = [0.055,0.15];
+  ctx.strokeStyle = 'rgb(111,183,201)';
+  ctx.lineWidth = 0.5;
   for(let bi=0;bi<2;bi++){
     const seg = buckets[bi];
     if(!seg.length) continue;
-    const alpha = LINK_ALPHA[bi]*_uAlphaBase;
+    const alpha = PARTICLE_LINK_ALPHA[bi]*A;
     if(alpha<=0.01) continue;
-    ctx.strokeStyle = `rgba(111,183,201,${alpha})`;
-    ctx.lineWidth = 0.5;
+    ctx.globalAlpha = Math.min(1, alpha);
     ctx.beginPath();
     for(let s=0;s<seg.length;s+=4){ ctx.moveTo(seg[s],seg[s+1]); ctx.lineTo(seg[s+2],seg[s+3]); }
     ctx.stroke();
   }
-  const parSprites = PARTICLE_TINTS.map((rgb, i) => glowSprite('parN'+i, 32, [0,`rgba(${rgb},1)`,0.5,`rgba(${rgb},0.25)`,1,'rgba(0,0,0,0)']));
+  if(!_particleSprites) _particleSprites = PARTICLE_STOPS.map((st, i) => glowSprite('parN'+i, 32, st));
   for(const p of _uParticles){
     const ma = maskFactor(p.x, p.y); if(ma<=0) continue;
-    const rgb = PARTICLE_TINTS[p.tint] || PARTICLE_TINTS[0];
-    const spr = parSprites[p.tint] || parSprites[0];
+    const ti = p.tint || 0;
+    const spr = _particleSprites[ti] || _particleSprites[0];
     blit(ctx, spr, p.x, p.y, p.size*2.8, p.alpha*ma);
-    ctx.fillStyle = `rgba(${rgb},${Math.min(1,p.alpha*1.25*ma)})`;
+    ctx.fillStyle = PARTICLE_FILLS[ti] || PARTICLE_FILLS[0];
+    ctx.globalAlpha = Math.min(1, p.alpha*1.25*ma*A);
     ctx.beginPath(); ctx.arc(p.x,p.y,p.size*0.55,0,Math.PI*2); ctx.fill();
   }
+  ctx.globalAlpha = A;
 }
 
 function softBandSprite(key, rgb, alpha, h, flat){
@@ -11583,106 +12690,18 @@ function softBandSprite(key, rgb, alpha, h, flat){
   return c;
 }
 
-// ── songxing: 星点两色（紫白 / 暖金，金色与主题 accent3 #d4a854 同族）──
-// 色表与光晕精灵的渐变参数在循环外备好：逐帧只做 2 次精灵缓存命中，
-// 不再按星点重复拼颜色字符串、建渐变参数数组（桌面端 120 颗/帧）
-const SX_STAR_RGB = ['200,195,240','212,168,132'];
-const SX_STAR_STOPS = SX_STAR_RGB.map(c=>[0,`rgba(${c},1)`,0.5,`rgba(${c},0.25)`,1,'rgba(0,0,0,0)']);
-function drawSongxing(ctx,W,H,dt){
-  const t = _uTime, f = dt*60;
-  const sprCool = glowSprite('sxP0',48,SX_STAR_STOPS[0]);
-  const sprGold = glowSprite('sxP1',48,SX_STAR_STOPS[1]);
-  for(const p of _uParticles){
-    p.x += p.vx*f; p.y += p.vy*f;
-    if(p.y > H+12){ p.y = -12; p.x = Math.random()*W; }
-    if(p.x < -12) p.x = W+12; else if(p.x > W+12) p.x = -12;
-    // 与「星河」同一处理：热力图/预测图区内的星点渐隐，避免被误读成数据点
-    const ma = maskAlphaAt(p.x,p.y); if(ma<=0) continue;
-    const tw = 0.5 + 0.34*Math.sin(t*p.f1+p.ph) + 0.16*Math.sin(t*p.f2+p.p2);
-    const alpha = Math.max(0.03, tw) * p.alpha * ma;
-    const gi = p.gold?1:0, c = SX_STAR_RGB[gi];
-    blit(ctx, gi?sprGold:sprCool, p.x, p.y, p.size*3.2, alpha);
-    ctx.fillStyle = `rgba(${c},${Math.min(1,alpha*1.25)})`;
-    ctx.beginPath(); ctx.arc(p.x,p.y,p.size*0.6,0,Math.PI*2); ctx.fill();
-  }
-  // 流星：泊松间隔出现，方位/倾角/长度/速度全部取样；淡入淡出，尾迹沿真实运动方向
-  if(t >= _sxNextMeteor){
-    _sxNextMeteor = t + 5 + Math.random()*7;
-    const fromLeft = Math.random()<0.5;
-    _sxMeteors.push({
-      x: fromLeft ? -80 : W+80,
-      y: H*(0.04+Math.random()*0.46),
-      vx: (fromLeft?1:-1)*(W*0.26+Math.random()*W*0.20),
-      vy: H*(0.06+Math.random()*0.10),
-      len: 70+Math.random()*110, life:0, dur:0.8+Math.random()*0.8
-    });
-    if(_sxMeteors.length>2) _sxMeteors.shift();
-  }
-  for(let i=_sxMeteors.length-1;i>=0;i--){
-    const m = _sxMeteors[i];
-    m.life += dt;
-    if(m.life>=m.dur){ _sxMeteors.splice(i,1); continue; }
-    m.x += m.vx*dt; m.y += m.vy*dt;
-    const a = Math.sin(Math.PI*(m.life/m.dur))*0.62;
-    if(a<=0.01) continue;
-    const sp = Math.hypot(m.vx,m.vy)||1;
-    const ex = m.x-m.vx/sp*m.len, ey = m.y-m.vy/sp*m.len;
-    const g = ctx.createLinearGradient(m.x,m.y,ex,ey);
-    g.addColorStop(0,`rgba(230,222,255,${a})`);
-    g.addColorStop(0.25,`rgba(196,179,230,${a*0.45})`);
-    g.addColorStop(1,'rgba(196,179,230,0)');
-    ctx.strokeStyle = g; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(m.x,m.y); ctx.lineTo(ex,ey); ctx.stroke();
-  }
-}
-// ── ripple: 波纹（重做：一主两辅的不对称涟漪）──
-// 旧实现是 3 个等权落点 × 3 个等相位环（k/3）、匀速线性扩张、线性衰减、固定高光弧，
-// 读起来像 UI 图标而不是水面。现在主源承担构图重心，两辅源更弱更慢；
-// 每环相位不等距、半径缓动（先快后慢）、透明度按感知曲线衰减、高光弧随波前漂移。
-const RIPPLE_SRC = [
-  {ax:0.32,ay:0.46,rx:0.13,ry:0.08,f1:0.023,f2:0.031,p1:0.7,p2:2.1,ph:0.0,per:9.2,weight:1.00,rings:4,tilt:-0.18,squash:0.66},
-  {ax:0.72,ay:0.62,rx:0.16,ry:0.11,f1:0.019,f2:0.027,p1:2.6,p2:0.9,ph:3.1,per:11.4,weight:0.52,rings:3,tilt: 0.24,squash:0.58},
-  {ax:0.58,ay:0.24,rx:0.20,ry:0.09,f1:0.029,f2:0.018,p1:4.3,p2:3.4,ph:5.4,per:13.1,weight:0.30,rings:2,tilt: 0.10,squash:0.72},
-];
-function drawRipple(ctx,W,H,dt){
-  const t=_uTime;
-  const th=getTheme(_uTheme)||THEMES.ripple;
-  const rgb=hexToRgbStr(th.accent)||'99,199,214';
-  const rgb2=hexToRgbStr(th.accent3)||'207,227,230';
-  const span=Math.min(W,H)*0.34;
-  ctx.save(); ctx.lineWidth=1;
-  for(const s of RIPPLE_SRC){
-    const cx=(s.ax + s.rx*Math.sin(t*s.f1*6.283 + s.p1))*W;
-    const cy=(s.ay + s.ry*Math.sin(t*s.f2*6.283 + s.p2))*H;
-    const ma=maskFactor(cx,cy); if(ma<=0) continue;
-    for(let k=0;k<s.rings;k++){
-      // 斐波那契式相位间隔 + 轻微抖动：不再是 k/3 的等距同心环
-      const ph = ((t+s.ph)/s.per + k*0.231 + Math.sin(k*2.4+s.ph)*0.021) % 1;
-      // 缓动扩张：刚起波快、外扩后慢，接近真实水滴
-      const r = (1-Math.pow(1-ph,2.1)) * span * (0.72+0.28*s.weight);
-      // 感知衰减：前段留得住，末段快速消失
-      const a = Math.pow(1-ph,1.7) * 0.19 * s.weight * ma;
-      if(a<=0.003||r<=0.5) continue;
-      ctx.globalAlpha=a; ctx.strokeStyle=`rgba(${rgb},1)`;
-      ctx.beginPath(); ctx.ellipse(cx,cy,r,r*s.squash,s.tilt,0,Math.PI*2); ctx.stroke();
-      // 高光弧随相位沿波前漂移，不再固定在 1.15π~1.85π
-      const start = Math.PI*(0.9+0.35*Math.sin(ph*3.1+s.ph));
-      ctx.globalAlpha=Math.min(1,a*1.5); ctx.strokeStyle=`rgba(${rgb2},1)`;
-      ctx.beginPath(); ctx.ellipse(cx,cy,r,r*s.squash,s.tilt,start,start+Math.PI*0.42); ctx.stroke();
-    }
-  }
-  ctx.restore(); ctx.globalAlpha=_uAlphaBase;
-}
 // ── zirong: 流萤（萤火虫：平时暗、周期性“骤然闪一下” + 无方向缓慢游荡）──
 // 与余烬的关键区别：① 发光不是持续呼吸，而是“暗→骤亮→熄灭”的窄脉冲（真实萤火虫的闪光）；
 // ② 运动是航向缓慢游走的飘忽，不是向上；③ 冷调黄绿为主。
 // 函数名故意不叫 drawZirong（旧「年轮」的 2D 实现名，门禁禁止其复活，见 smoke-test 的 deadDraws）。
 const ZIRONG_RGB = ['207,227,107','230,195,132'];
 const ZIRONG_STOPS = ZIRONG_RGB.map(c=>[0,`rgba(${c},1)`,0.5,`rgba(${c},0.22)`,1,'rgba(0,0,0,0)']);
+const ZIRONG_FILLS = ZIRONG_RGB.map(c=>'rgb('+c+')');
+let _zirongSprites = null;
 function drawFirefly(ctx,W,H,dt){
-  const t=_uTime,f=dt*60;
-  const spr0=glowSprite('zyP0',44,ZIRONG_STOPS[0]);
-  const spr1=glowSprite('zyP1',44,ZIRONG_STOPS[1]);
+  const t=_uTime,f=dt*60, A=_uAlphaBase;
+  if(!_zirongSprites) _zirongSprites = [glowSprite('zyP0',44,ZIRONG_STOPS[0]), glowSprite('zyP1',44,ZIRONG_STOPS[1])];
+  const spr0=_zirongSprites[0], spr1=_zirongSprites[1];
   for(let p of _uParticles){
     p.dir += (Math.random()-0.5)*0.06*f;                 // 航向随机游走 → 飘忽
     p.x += Math.cos(p.dir)*p.spd*f;
@@ -11692,20 +12711,26 @@ function drawFirefly(ctx,W,H,dt){
     const c=((t*p.rate)+p.ph)%1.0;                       // 闪光周期
     const flare=Math.pow(Math.max(0,Math.sin(c*Math.PI*2)*0.5+0.5), 6.0);   // pow 制造窄峰
     const a=0.09 + flare*0.42;                         // 平时是淡而持续的萤光，闪光只是“再加一口”
-    const gi=p.tint||0, c2=ZIRONG_RGB[gi]||ZIRONG_RGB[0];
+    const gi=p.tint||0;
     blit(ctx, gi?spr1:spr0, p.x, p.y, p.size*(2.0+flare*2.2), a);   // 闪光时光晕也胀大
-    ctx.fillStyle=`rgba(${c2},${Math.min(1,a*1.2)})`; ctx.beginPath(); ctx.arc(p.x,p.y,p.size*0.5,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = ZIRONG_FILLS[gi] || ZIRONG_FILLS[0];
+    ctx.globalAlpha = Math.min(1, a*1.2*A);
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.size*0.5,0,Math.PI*2); ctx.fill();
   }
+  ctx.globalAlpha = A;
 }
 // ── gruvbox: 余烬（底部一条暖橙火光源 + 火星上升、越升越小越暗、快速闪灭）──
 // 与流萤的关键区别：① 画面底部有一条持续的“火源”辉光带（流萤没有，一眼可分）；
 // ② 火星只向上、明显收缩、更快、快闪；③ 暖橙→炭红。
 const GRUVBOX_RGB = ['224,123,63','200,85,61','240,170,90'];
 const GRUVBOX_STOPS = GRUVBOX_RGB.map(c=>[0,`rgba(${c},1)`,0.5,`rgba(${c},0.28)`,1,'rgba(0,0,0,0)']);
+const GRUVBOX_FILLS = GRUVBOX_RGB.map(c=>'rgb('+c+')');
+let _gruvboxSprites = null;
 let _emberBand=null, _emberBandKey=-1, _emberBandCtx=null;   // 底部火光渐变缓存（按 ctx+量化色重建）
 function drawGruvbox(ctx,W,H,dt){
-  const t=_uTime,f=dt*60;
-  const spr=GRUVBOX_RGB.map((c,i)=>glowSprite('gbP'+i,36,GRUVBOX_STOPS[i]));
+  const t=_uTime,f=dt*60, A=_uAlphaBase;
+  if(!_gruvboxSprites) _gruvboxSprites = GRUVBOX_RGB.map((c,i)=>glowSprite('gbP'+i,36,GRUVBOX_STOPS[i]));
+  const spr=_gruvboxSprites;
   // 底部火光源：一条自底向上快速衰减的暖光带（按 ctx+量化色缓存渐变，不再每帧新建）。
   // 满宽 fillRect → 按红线自己乘 maskFactor（取带中心的避让值），峰值 α 压到 ≤0.10（与热力图底色同量级或更低）。
   const bh=Math.min(H*0.22,240);
@@ -11717,7 +12742,7 @@ function drawGruvbox(ctx,W,H,dt){
     band.addColorStop(1,'rgba(0,0,0,0)');
     _emberBand=band; _emberBandKey=bandKey; _emberBandCtx=ctx;
   }
-  if(bm>0.004){ ctx.save(); ctx.globalAlpha=_uAlphaBase*bm; ctx.fillStyle=_emberBand; ctx.fillRect(0,H-bh,W,bh); ctx.restore(); }
+  if(bm>0.004){ ctx.save(); ctx.globalAlpha=A*bm; ctx.fillStyle=_emberBand; ctx.fillRect(0,H-bh,W,bh); ctx.restore(); }
   for(let p of _uParticles){
     p.y+=p.vy*f;
     p.x+=(Math.sin(t*p.sp+p.ph)*0.5 + p.vx)*f;            // 上升中左右湍流摆
@@ -11726,10 +12751,13 @@ function drawGruvbox(ctx,W,H,dt){
     const flick=0.55+0.45*Math.sin(t*(9+p.sp*6)+p.ph);   // 快闪
     const a=Math.max(0,0.16+(1-rise)*0.40)*flick;         // 越往上越暗
     const sz=p.size*(1-rise*0.55);                        // 越往上越小（收缩）
-    const ti=p.tint||0, c=GRUVBOX_RGB[ti]||GRUVBOX_RGB[0];
+    const ti=p.tint||0;
     if(sz>0.2){ blit(ctx, spr[ti]||spr[0], p.x, p.y, sz*2.6, a); }
-    ctx.fillStyle=`rgba(${c},${Math.min(1,a)})`; ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(0.2,sz*0.5),0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = GRUVBOX_FILLS[ti] || GRUVBOX_FILLS[0];
+    ctx.globalAlpha = Math.min(1, a*A);
+    ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(0.2,sz*0.5),0,Math.PI*2); ctx.fill();
   }
+  ctx.globalAlpha = A;
 }
 // ── night: 四角星芒精灵（星形来自 Aceternity UI「Sparkles」，但只补给亮星）──
 // 原作 keyframes 是 scale [0→1→0] + opacity [0→1→0]、图形路径 M12 0L14.59 9.41L24 12…（24×24）。
@@ -11976,7 +13004,7 @@ document.addEventListener('click', (e) => {
 });
 </script>
 <script>
-const SW_VERSION = '176';   // ⚠️ 必须与 sw.js 里的 CACHE 版本号（learn-vNN）同步递增，否则离线缓存不会刷新（sync-www.js 已加校验）。图标等预缓存资源变更时也必须递增
+const SW_VERSION = '185';   // ⚠️ 必须与 sw.js 里的 CACHE 版本号（learn-vNN）同步递增，否则离线缓存不会刷新（sync-www.js 已加校验）。图标等预缓存资源变更时也必须递增
 /* 原生壳里不注册 Service Worker：资源本来就随 APK 一起打包，SW 只会多一层启动开销与"缓存住旧资源"的风险；
    而且网页版那句「有新版本可用，是否立即刷新？」在 App 里含义错位 —— 装一次新版 APK（sw.js 变了）就弹一次。
    老版本已经在原生壳里注册过：光"不再注册"不够 —— 那个 SW 仍会接管页面继续发旧缓存，这里一并注销并清缓存。

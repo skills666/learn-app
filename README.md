@@ -1,6 +1,7 @@
 # 万法归元（learn-app）
 
-本地 · 离线 · 私有 · FSRS 间隔重复闪卡记忆。前端是**单文件** `index.html`（零运行时依赖，可直接双击打开），
+本地优先 · 离线可用 · 私有 · FSRS 间隔重复闪卡记忆（题库与进度只存在本机；天气主题取当地天象、AI 相关功能与简历 PDF 解析按需联网）。
+前端是**单文件** `index.html`（零运行时依赖，可直接双击打开），
 外层用 Capacitor 打包 Android。
 
 ## 目录结构
@@ -83,11 +84,14 @@ Android 侧还有几条与 Web 无关、但桌面端很容易忽略的设置：
 - **沉浸式系统栏**（真 edge-to-edge）：`MainActivity` 里 `EdgeToEdge.enable(this, SystemBarStyle.dark(...))`，
   `capacitor.config.json` 里 `android.adjustMarginsForEdgeToEdge: "disable"` —— WebView 铺满整屏
   （含状态栏/导航栏区域），系统栏不再是"外部黑边"：边上的颜色就是页面自己画出来的背景，
-  滚动内容从它下面滑过。初始图标定死浅色（启动图/首帧前是深色底），运行期由 Web 侧按应用主题接管。
+  滚动内容从它下面滑过。启动期图标跟随系统深浅（与 `styles.xml` 的 `startupWindowBg` 配套），
+  运行期由 Web 侧按应用主题接管。
 - **`@capacitor-community/safe-area`**：Android WebView 的 `env(safe-area-inset-*)` 在 Chromium < 140 上
   恒为 0（已知 bug），插件按 WebView 版本分流 —— 新内核走原生 `env()`（真沉浸），老内核自动加 padding 兜底；
   系统栏图标明暗也由它提供（`SafeArea.setSystemBarsStyle`，见 `applyTheme`）。
-- `backgroundColor` —— 首帧之前 WebView 的底色，深色应用上用来消掉白闪。
+- `backgroundColor` —— 运行期 WebView 自身的底色；首帧之前的窗口底色由 `styles.xml` 的
+  `android:windowBackground=@color/startupWindowBg` 决定（随系统深浅），`android:background` 必须保持 `@null`
+  （写进主题会变成所有原生 View 的默认背景，把系统选区工具条刷成黑块）。
 
 ## 已知取舍
 
@@ -119,7 +123,8 @@ Android 侧还有几条与 Web 无关、但桌面端很容易忽略的设置：
   以前用户只会看到「导入完成」，然后发现保留率与战报一直是空的。
 
 - App 内的导出走系统分享（Filesystem + Share），不再依赖浏览器的下载行为。
-- 窗口底色恒为 `#0D0E17`（启动图 → 空窗 → 页面首帧同色，不闪）；启动期状态栏图标恒为浅色，
+- 启动期窗口底色跟随系统深浅（`values/` 与 `values-night/` 的 `startupWindowBg`：浅系统米白、深系统 `#0D0E17`，
+  启动图 → 空窗 → 页面首帧尽量同色不闪）；启动期状态栏图标同样跟系统深浅，
   运行期由 `applyTheme` 按"应用主题"（而非系统深浅）切图标明暗 —— 浅色主题下状态栏就是页面自己的白底。
 - 换肤用全平台的交叉淡入淡出（View Transitions），**不做按机型的降级**：能力/偏好上的真实回退只有两种 ——
   内核不支持 VT、用户开了减动效。
@@ -131,11 +136,18 @@ Android 侧还有几条与 Web 无关、但桌面端很容易忽略的设置：
   （淡入会让透出的底色偏暗），趋势图也同步重画（它绘制时从 CSS 变量读色）。
   快照盖着时看不见的逐帧工作（背景渐变过渡、`body::before/::after` 的主题动效）会暂停，恢复时是连续的；
   但粒子画布的帧循环**不停** —— rAF 停掉再启动会空一两帧，快照撤走那一刻会顿一下。
-- **主题集按"机制是否独一份"取舍，不按配色分族**：现役 11 套 + 自定义背景图，每套一个独立机制 ——
-  斜光 丁达尔光束 │ 粒子 星链成网 │ 松星 两色星点 │ 星河 螺旋星流 │ 波纹 同心水波环 │
-  流萤 萤火虫横向游走 + 呼吸明灭 │ 余烬 底部升起的暖橙火星（以上七套：Canvas 2D 引擎）│
+- **主题集按"机制是否独一份"取舍，不按配色分族**：现役 10 套 + 自定义背景图，每套一个独立机制 ——
+  斜光 丁达尔光束 │ 粒子 星链成网 │ 星河 螺旋星流 │
+  流萤 萤火虫横向游走 + 呼吸明灭 │ 余烬 底部升起的暖橙火星（以上五套：Canvas 2D 引擎）│
   绢 斜纹织物 + 各向异性高光（浅底）│ 云海 FBM 云 + 透视压缩（浅底）│
-  霜原 冰晶自边缘生长 + 冰面反光 │ 极光 绿→青→紫的光幕缓慢飘移。
+  霜原 冰晶自边缘生长 + 冰面反光 │ 极光 绿→青→紫的光幕缓慢飘移 │
+  天气 按当前位置今日天象切换 7 类（晴昼/晴夜·多云·阴·雾·雨·雪·雷雨；数据来自 Open-Meteo）——
+  天气主题是唯一内容随外部数据变的主题：定位优先 `navigator.geolocation`（App 端 Cap. WebView 会申请系统定位权限），
+  拒绝/不可用时回退 IP 定位；数据缓存在 `localStorage`（`learnAppWeather_v1`，3 小时 TTL），
+  断网或取不到时沿用上次缓存，从未取到则用默认「多云」；再点一次天气主题卡可手动刷新。
+  Open-Meteo 数据按 CC BY 4.0 署名（主题卡 title 里带"数据 Open-Meteo"）。
+  2026-12 下线松星（并入星河 `night`）与波纹（并入粒子 `particle`）；试做过的网点 / 字符替补观感不合适也已撤掉。
+  旧存档 id 都在 `THEME_ALIAS` 里就近映射。
 - **两条渲染路径**（2026-10 起）：粒子型主题走 Canvas 2D 引擎（`drawX` + 粒子播种），
   物理型主题（绢 / 云海 / 霜原 / 极光）走 **WebGL2 图层**
   （`GL_SHADER_OF` 登记 key→着色器名 + 一段片元着色器 + `THEME_SPEC` 里的 `scene`）。
@@ -163,6 +175,7 @@ Android 侧还有几条与 Web 无关、但桌面端很容易忽略的设置：
   要省电应该做成用户可选的设置项（明示代价），而不是默认降级。
 - 内联脚本需要 CSP 的 `'unsafe-inline'`；作为补偿，全部 `innerHTML` 注入点都先经 `esc` / Markdown 渲染转义，
   且不存在 `eval` / `document.write`（由 `npm run check` 持续把关）。
-- PDF 简历解析按需从 cdnjs 加载 pdf.js，并附 SRI 校验；离线环境下该功能不可用（其余功能全部离线可用）。
+- PDF 简历解析按需从 cdnjs 加载 pdf.js，并附 SRI 校验；离线环境下该功能不可用。
+  天气主题首次获取/手动刷新当地天象也需要联网（失败时沿用 3 小时缓存或默认「多云」），其余功能离线可用。
 - 记忆调度为 FSRS-5（权重与公式对齐 `ts-fsrs` 默认值），排期上限 7 天、目标保留率 0.92 属于产品参数，
   集中在 `index.html` 的 `FSRS_RETENTION` / `FSRS_MAX_INTERVAL` / `MASTERED_MIN_DAYS` 三处声明。

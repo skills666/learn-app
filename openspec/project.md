@@ -11,7 +11,7 @@
 - 前端：单文件 HTML，内联 CSS + 原生 JavaScript（无框架、无构建期转译）。
 - 记忆调度：FSRS-5（权重与公式对齐 `ts-fsrs` 默认值）。产品参数集中在 `index.html` 的 `FSRS_RETENTION`（0.92）/ `FSRS_MAX_INTERVAL`（7 天，原 14 天已由归档变更 tighten-review-interval-cap 收紧）/ `MASTERED_MIN_DAYS`（4 天）三处声明。
 - 移动壳：Capacitor 7，插件 `@capacitor/app` / `@capacitor/filesystem` / `@capacitor/share` + 社区 `@capacitor-community/safe-area`。
-- 存储：全部走 `localStorage`（经 `safeLocalGet` / `safeLocalSet` 包装）；进度、题库、战报、趁热榜各自独立 key。
+- 存储：题库 / 进度 / 顺序 / 通关 / AI 配置走 IndexedDB（`Store` 封装，降级时落 `learnAppData_v1`）；战报、保留率日志、趁热榜与各类偏好走 `localStorage`（经 `safeLocalGet` / `safeLocalSet` 包装）。
 
 ## 核心约束（改代码前必读）
 

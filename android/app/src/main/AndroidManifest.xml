@@ -56,6 +56,10 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 天气主题：定位当前位置（Capacitor 的 WebView 会为 navigator.geolocation 弹系统权限申请）。
+         用户拒绝也不影响使用：Web 层会回退到 IP 定位（免权限，城市级） -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- WebView 的 navigator.vibrate（记忆评分分档触觉回执 / 八股结果页节奏）需要此权限；
          缺了它 vibrate() 会直接返回 false，JS 层没有异常也不会提示，触觉反馈就静默失效 -->
     <uses-permission android:name="android.permission.VIBRATE" />
